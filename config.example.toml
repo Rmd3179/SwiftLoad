@@ -1,0 +1,24 @@
+# SwiftLoad — example settings.json
+#
+# SwiftLoad stores settings and the download list as JSON in the per-user app
+# data folder:
+#   macOS:   ~/Library/Application Support/SwiftLoad/settings.json
+#   Windows: %APPDATA%\SwiftLoad\settings.json
+#   Linux:   ~/.local/share/SwiftLoad/settings.json
+#
+# You normally change these in the in-app Settings dialog (saved automatically),
+# but you can edit the file while SwiftLoad is closed. This file shows the shape
+# of settings.json (it is JSON, not TOML, despite the filename left from v0.1).
+#
+# {
+#   "download_dir": "/Users/you/Downloads/SwiftLoad",
+#   "connections": 8,          // parallel connections per download (1-16)
+#   "max_concurrent": 3,       // downloads running at once (1-10)
+#   "speed_limit_kbps": 0,     // global limit in KB/s; 0 = unlimited
+#   "auto_resume": false       // resume unfinished downloads when SwiftLoad starts
+# }
+#
+# Downloads in progress are tracked in downloads.json next to settings.json.
+# Each unfinished file has two companions on disk:
+#   <name>.swiftload.part   preallocated data file
+#   <name>.swiftload.state  JSON resume journal (segments + validators)

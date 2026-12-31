@@ -1,0 +1,3462 @@
+// SwiftLoad — Calm Velocity design system (Slint, cross-platform).
+// Layout, palette and components follow the Penpot "SwiftLoad — 下载管理器"
+// desktop board (light theme): sidebar + list + inspector, flow ribbons,
+// blue/teal gradients, Apple HIG clarity. No placeholder data is shown.
+
+import { ScrollView } from "std-widgets.slint";
+
+export struct DownloadInfo {
+    id: string,
+    name: string,
+    status: string,      // active | paused | queued | completed | failed
+    progress: int,       // 0..100
+    speed: string,       // "12.4 MB/s" (active only)
+    eta: string,
+    ext: string,         // "MP4" | "文件"
+    category: string,    // video | audio | archive | doc | other
+    meta: string,        // "vimeo.com · 1.84 GB · MP4"
+    micro: string,       // "8 路 · 可续传 · 支持范围请求"
+    pill: string,        // queued: "排队 · #1"
+    time: string,        // done rows: "09:42", "昨天"
+    priority: int,       // 0 Low, 1 Normal, 2 High
+    error: string,
+}
+
+export struct SelectedInfo {
+    idle: bool,
+    id: string,
+    title: string,
+    meta: string,
+    ext: string,
+    category: string,
+    badge: string,
+    badge-kind: string,   // ok | info | warn | danger | neutral
+    details: string,
+    progress: int,
+    percent: string,
+    speed: string,        // big speed label, empty when not downloading
+    size-line: string,
+    eta: string,
+    lane-cells: int,      // 0..16 lit cells
+    lanes-text: string,
+    lane-note: string,
+    host: string,
+    host-label: string,
+    https: bool,
+    dest: string,
+    reveal: bool,
+    reveal-sub: string,
+    has-chart: bool,
+    now: string,
+    peak: string,
+    avg: string,
+    spark: string,        // line path commands in a 264 x 58 viewbox
+    spark-area: string,   // closed area path for the gradient fill
+    dot-x: float,
+    dot-y: float,
+    queue: string,
+    priority-text: string,
+    action: string,
+    action-kind: string,  // active | paused | queued | failed | completed
+}
+
+export struct GrabbedLink {
+    url: string,
+    label: string,
+    host: string,
+    checked: bool,
+}
+
+// Central color palette. `mode` is driven by the app's theme setting
+// ("light" | "dark"); every token resolves per mode, so components only
+// ever reference Palette.* and never hard-code a color.
+global Palette {
+    in property <string> mode: "light";
+    out property <color> ink: mode == "dark" ? #F2F5FA : #0E1726;
+    out property <color> ink-nav: mode == "dark" ? #9AA6BA : #1D1D1F;
+    out property <color> muted: mode == "dark" ? #8E99AB : #636E7C;
+    out property <color> soft: mode == "dark" ? #9AA5B7 : #596273;
+    out property <color> faint: mode == "dark" ? #67748C : #8A94A3;
+    out property <color> slate: mode == "dark" ? #C6D0DE : #3C495B;
+    out property <color> slate-mid: mode == "dark" ? #B7C3D5 : #4B5E75;
+    out property <color> glyph: mode == "dark" ? #C3CDDB : #45546A;
+    out property <color> disabled: mode == "dark" ? #4A5670 : #B8C2CE;
+    out property <color> sidebar: mode == "dark" ? #070B12 : #EEF1F6;
+    out property <color> window: mode == "dark" ? #0B0F16 : #F7F8FB;
+    out property <color> surface: mode == "dark" ? #121824 : #FFFFFF;
+    out property <color> field: mode == "dark" ? #0D131C : #F8FAFD;
+    out property <color> card-soft: mode == "dark" ? #161D28 : #F4F7FB;
+    out property <color> border: mode == "dark" ? #1E2939 : #E3E8F0;
+    out property <color> border-strong: mode == "dark" ? #2A3850 : #DCE2EB;
+    out property <color> divider: mode == "dark" ? #18202E : #EDF0F5;
+    out property <color> divider-strong: mode == "dark" ? #1F2939 : #E4E8EF;
+    out property <color> chip: mode == "dark" ? #1A2436 : #EEF3FA;
+    out property <color> fill-hover: mode == "dark" ? #232E44 : #E9EEF6;
+    out property <color> row-hover: mode == "dark" ? #151D2B : #F8FAFD;
+    out property <color> btn-fill: mode == "dark" ? #1B2434 : #F8FAFC;
+    out property <color> btn-hover: mode == "dark" ? #26314A : #FFFFFF;
+    out property <color> blue: mode == "dark" ? #3E97FF : #0A63D8;
+    out property <color> blue-bright: mode == "dark" ? #55A8FF : #0A78F0;
+    out property <color> blue-soft: mode == "dark" ? #12233C : #E8F1FE;
+    out property <color> blue-hover: mode == "dark" ? #1A3050 : #DCEAFC;
+    out property <color> blue-dim: mode == "dark" ? #6FA8EE : #3F6FC9;
+    out property <color> blue-border: mode == "dark" ? #274368 : #D6E6F5;
+    out property <color> focus-ring: mode == "dark" ? #3E6FB8 : #9CC4F6;
+    out property <color> teal: mode == "dark" ? #17C9D2 : #12BDC5;
+    out property <color> teal-ink: mode == "dark" ? #45D6D6 : #0A7373;
+    out property <color> teal-soft: mode == "dark" ? #0D2B2D : #E6F6F5;
+    out property <color> cyan: mode == "dark" ? #24B6E8 : #10A8D8;
+    out property <color> green: mode == "dark" ? #36C96B : #2DB65B;
+    out property <color> green-ink: mode == "dark" ? #4BD483 : #16783B;
+    out property <color> green-soft: mode == "dark" ? #0D2718 : #E6F6EC;
+    out property <color> amber: mode == "dark" ? #E9A63E : #A65A00;
+    out property <color> amber-soft: mode == "dark" ? #2B2010 : #FFF7EC;
+    out property <color> red: mode == "dark" ? #F25B52 : #C9312B;
+    out property <color> red-soft: mode == "dark" ? #351514 : #FDECEB;
+    out property <color> track: mode == "dark" ? #1D2635 : #E8ECF2;
+    out property <color> switch-off: mode == "dark" ? #35415A : #CBD5E1;
+    out property <color> disabled-fill: mode == "dark" ? #26314A : #B9C7DA;
+    out property <color> nav-ink: mode == "dark" ? #A9CDFA : #123A66;
+    out property <brush> nav-hover: mode == "dark" ? rgba(62, 151, 255, 0.12) : rgba(10, 99, 216, 0.055);
+    out property <brush> nav-active: mode == "dark" ? @linear-gradient(90deg, #16293F 0%, #0F2E3A 100%) : @linear-gradient(90deg, #DCEAFC 0%, #E0F3FA 100%);
+    out property <brush> primary: @linear-gradient(180deg, #0B71E8 0%, #0A63D6 100%);
+    out property <brush> progress: @linear-gradient(90deg, #0A78F0 0%, #10A8D8 55%, #12BDC5 100%);
+    out property <brush> brand: @linear-gradient(135deg, #0B7CF0 0%, #0A63D8 45%, #12BDC5 100%);
+    out property <brush> thumb-blue: @linear-gradient(135deg, #0B6FE0 0%, #0CA7BF 100%);
+    out property <brush> thumb-teal: @linear-gradient(135deg, #0C97B5 0%, #2BD0C2 100%);
+    out property <brush> thumb-purple: @linear-gradient(135deg, #5B5FE6 0%, #8B7CF6 100%);
+    out property <brush> thumb-slate: @linear-gradient(135deg, #4C6FA8 0%, #6A8EC9 100%);
+    out property <brush> storage-card: mode == "dark" ? @linear-gradient(120deg, #14243C 0%, #0F2A30 100%) : @linear-gradient(120deg, #E4EFFE 0%, #E7F7F6 100%);
+    out property <brush> selected-row: mode == "dark" ? @linear-gradient(90deg, #152840 0%, #0F2C33 100%) : @linear-gradient(90deg, #EAF4FF 0%, #EDFBF9 100%);
+    out property <brush> ready-card: mode == "dark" ? @linear-gradient(120deg, #14263E 0%, #0E2B30 100%) : @linear-gradient(120deg, #EAF4FF 0%, #ECFAF8 100%);
+    out property <brush> frost: mode == "dark" ? rgba(255, 255, 255, 0.08) : rgba(255, 255, 255, 0.75);
+    out property <brush> spark-area: mode == "dark" ? @linear-gradient(180deg, rgba(85, 168, 255, 0.28) 0%, rgba(85, 168, 255, 0.03) 100%) : @linear-gradient(180deg, rgba(10, 108, 232, 0.24) 0%, rgba(10, 108, 232, 0.02) 100%);
+}
+
+// ---------------------------------------------------------------------------
+// Vector icons (24 x 24 viewbox, drawn as Slint paths so they stay crisp on
+// macOS and Windows without bundling an icon font).
+// ---------------------------------------------------------------------------
+
+global Icons {
+    public pure function path(kind: string) -> string {
+        if (kind == "download") { return "M12 3 L12 15 M7 10 L12 15 L17 10 M4 19 L20 19"; }
+        if (kind == "bolt") { return "M13 2 L4 14 L10 14 L11 22 L20 10 L14 10 Z"; }
+        if (kind == "check") { return "M4 12.5 L9.5 18 L20 6.5"; }
+        if (kind == "film") { return "M3 5 L21 5 L21 19 L3 19 Z M7 5 L7 19 M17 5 L17 19 M3 10 L7 10 M3 14 L7 14 M17 10 L21 10 M17 14 L21 14"; }
+        if (kind == "music") { return "M9 18 L9 5 L20 3 L20 16 M9 9 L20 7 M3 18 A3 3 0 1 0 9 18 A3 3 0 1 0 3 18 M14 16 A3 3 0 1 0 20 16 A3 3 0 1 0 14 16"; }
+        if (kind == "archive") { return "M3 8 L12 3 L21 8 L21 16 L12 21 L3 16 Z M3 8 L12 13 L21 8 M12 13 L12 21"; }
+        if (kind == "file") { return "M6 2 L14 2 L19 7 L19 22 L6 22 Z M14 2 L14 7 L19 7 M9 13 L16 13 M9 17 L16 17"; }
+        if (kind == "clock") { return "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M12 7 L12 12 L15 14"; }
+        if (kind == "link") { return "M10 14 A4 4 0 0 0 15.7 14 L18.7 11 A4 4 0 0 0 13 5.3 L11.8 6.5 M14 10 A4 4 0 0 0 8.3 10 L5.3 13 A4 4 0 0 0 11 18.7 L12.2 17.5"; }
+        if (kind == "mini") { return "M4 5 L20 5 L20 19 L4 19 Z M4 10 L20 10"; }
+        if (kind == "sliders") { return "M4 21 L4 14 M4 10 L4 3 M12 21 L12 12 M12 8 L12 3 M20 21 L20 16 M20 12 L20 3 M1 14 L7 14 M9 8 L15 8 M17 16 L23 16"; }
+        if (kind == "search") { return "M11 4 A7 7 0 1 0 11 18 A7 7 0 1 0 11 4 M20 20 L16 16"; }
+        if (kind == "plus") { return "M12 5 L12 19 M5 12 L19 12"; }
+        if (kind == "pause") { return "M8 5 L8 19 M16 5 L16 19"; }
+        if (kind == "play") { return "M8 5 L19 12 L8 19 Z"; }
+        if (kind == "x") { return "M6 6 L18 18 M18 6 L6 18"; }
+        if (kind == "chevron-down") { return "M6 9 L12 15 L18 9"; }
+        if (kind == "folder") { return "M3 7 A2 2 0 0 1 5 5 L9 5 L11 7 L19 7 A2 2 0 0 1 21 9 L21 17 A2 2 0 0 1 19 19 L5 19 A2 2 0 0 1 3 17 Z"; }
+        if (kind == "globe") { return "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M3 12 L21 12 M12 3 C15 6 15 18 12 21 M12 3 C9 6 9 18 12 21"; }
+        if (kind == "shield") { return "M12 3 L20 6 L20 12 C20 16.5 16.8 19.8 12 21 C7.2 19.8 4 16.5 4 12 L4 6 Z M8.5 12 L11 14.5 L15.5 10"; }
+        if (kind == "lock") { return "M6 11 L18 11 L18 20 L6 20 Z M9 11 L9 8 A3 3 0 0 1 15 8 L15 11"; }
+        if (kind == "refresh") { return "M20 12 A8 8 0 1 1 17.7 6.4 M20 4 L20 9 L15 9"; }
+        if (kind == "zap") { return "M13 2 L4 14 L10 14 L11 22 L20 10 L14 10 Z"; }
+        if (kind == "expand") { return "M4 9 L4 4 L9 4 M20 9 L20 4 L15 4 M4 15 L4 20 L9 20 M20 15 L20 20 L15 20"; }
+        if (kind == "list") { return "M8 6 L21 6 M8 12 L21 12 M8 18 L21 18 M3 6 L4 6 M3 12 L4 12 M3 18 L4 18"; }
+        if (kind == "trash") { return "M4 7 L20 7 M9 7 L9 4 L15 4 L15 7 M6 7 L7 21 L17 21 L18 7 M10 11 L10 17 M14 11 L14 17"; }
+        if (kind == "settings") { return "M4 21 L4 14 M4 10 L4 3 M12 21 L12 12 M12 8 L12 3 M20 21 L20 16 M20 12 L20 3 M1 14 L7 14 M9 8 L15 8 M17 16 L23 16"; }
+        if (kind == "arrow-up") { return "M12 19 L12 5 M6 11 L12 5 L18 11"; }
+        if (kind == "arrow-down") { return "M12 5 L12 19 M6 13 L12 19 L18 13"; }
+        return "";
+    }
+
+    public pure function solid(kind: string) -> bool {
+        return kind == "play" || kind == "bolt" || kind == "zap";
+    }
+}
+
+component Glyph {
+    in property <string> kind;
+    in property <color> tint: Palette.muted;
+    in property <length> size: 18px;
+    in property <float> weight: 1.8;
+    width: root.size;
+    height: root.size;
+    if root.kind == "dots" : VerticalLayout {
+        alignment: center;
+        spacing: 2.4px;
+        HorizontalLayout { alignment: center; Rectangle { width: 3.4px; height: 3.4px; border-radius: 2px; background: root.tint; } }
+        HorizontalLayout { alignment: center; Rectangle { width: 3.4px; height: 3.4px; border-radius: 2px; background: root.tint; } }
+        HorizontalLayout { alignment: center; Rectangle { width: 3.4px; height: 3.4px; border-radius: 2px; background: root.tint; } }
+    }
+    if root.kind != "dots" : Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: Icons.path(root.kind);
+        stroke: Icons.solid(root.kind) ? transparent : root.tint;
+        stroke-width: root.weight * 1px;
+        stroke-line-cap: LineCap.round;
+        stroke-line-join: LineJoin.round;
+        fill: Icons.solid(root.kind) ? root.tint : transparent;
+    }
+}
+
+component BrandMark {
+    in property <length> size: 31px;
+    width: root.size;
+    height: root.size;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: root.size * 0.225;
+        background: Palette.brand;
+        drop-shadow-blur: 8px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: rgba(10, 99, 216, 0.28);
+        Path {
+            width: parent.width * 0.72;
+            height: parent.height * 0.72;
+            x: parent.width * 0.14;
+            y: parent.height * 0.14;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M7 4 L7 12 M4.5 9.5 L7 12 L9.5 9.5 M17 4 L17 12 M14.5 9.5 L17 12 L19.5 9.5 M12 5 L12 18 M8 14 L12 18 L16 14";
+            stroke: white;
+            stroke-width: 2.1px;
+            stroke-line-cap: LineCap.round;
+            stroke-line-join: LineJoin.round;
+        }
+    }
+}
+
+// Flow ribbon: three parallel lanes at the left merge into one calm gradient
+// stream with a small spark at the head.
+component FlowRibbon {
+    in property <float> progress: 0;
+    in property <length> bar-height: 10px;
+    in property <bool> show-lanes: true;
+    in property <length> lane-zone: 72px;
+    in property <bool> dot: true;
+
+    Rectangle {
+        x: 0;
+        y: (parent.height - root.bar-height) / 2;
+        width: parent.width;
+        height: root.bar-height;
+        border-radius: root.bar-height / 2;
+        background: Palette.track;
+    }
+    if root.show-lanes : Rectangle {
+        x: 0;
+        y: (parent.height - root.bar-height) / 2;
+        width: min(root.lane-zone, parent.width);
+        height: root.bar-height;
+        Rectangle { x: 0; y: 0; width: parent.width; height: 2px; border-radius: 1px; background: #0A78F0; }
+        Rectangle { x: 0; y: (parent.height - 2px) / 2; width: parent.width; height: 2px; border-radius: 1px; background: #10A8D8; }
+        Rectangle { x: 0; y: parent.height - 2px; width: parent.width; height: 2px; border-radius: 1px; background: #12BDC5; }
+    }
+    if root.progress > 0.004 : Rectangle {
+        x: root.lane-zone;
+        y: (parent.height - (root.bar-height - 2px)) / 2;
+        width: max(0px, (parent.width - root.lane-zone) * clamp(root.progress, 0, 1));
+        height: root.bar-height - 2px;
+        border-radius: (root.bar-height - 2px) / 2;
+        background: Palette.progress;
+        if root.dot && root.bar-height >= 8px : Rectangle {
+            x: max(0px, parent.width - 5px);
+            y: (parent.height - 4px) / 2;
+            width: 4px;
+            height: 4px;
+            border-radius: 2px;
+            background: white;
+        }
+    }
+}
+
+component Toggle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 38px;
+    height: 22px;
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 11px;
+        background: root.on ? Palette.green : Palette.switch-off;
+        animate background { duration: 120ms; }
+    }
+    Rectangle {
+        x: root.on ? parent.width - 20px : 2px;
+        y: 2px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: white;
+        drop-shadow-blur: 2px;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-color: rgba(16, 32, 64, 0.18);
+        animate x { duration: 120ms; }
+    }
+    TouchArea {
+        clicked => { if (root.enabled) { root.toggled(!root.on); } }
+    }
+}
+
+// Segmented Light/Dark picker used in the settings dialog. The selected half
+// gets a raised pill that slides across with an animation.
+component ThemeChoice {
+    in-out property <string> mode: "light";
+    width: 220px;
+    height: 36px;
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 10px;
+        background: Palette.field;
+        border-width: 1px;
+        border-color: Palette.border;
+    }
+    Rectangle {
+        x: root.mode == "dark" ? parent.width / 2 + 3px : 3px;
+        y: 3px;
+        width: parent.width / 2 - 6px;
+        height: parent.height - 6px;
+        border-radius: 7px;
+        background: Palette.surface;
+        border-width: 1px;
+        border-color: Palette.border-strong;
+        drop-shadow-blur: 4px;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-color: rgba(16, 32, 64, 0.16);
+        animate x { duration: 140ms; easing: ease-out; }
+    }
+    Text { x: 0; y: 0; width: 50%; height: 100%; text: "浅色"; color: root.mode == "light" ? Palette.ink : Palette.muted; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    Text { x: parent.width / 2; y: 0; width: 50%; height: 100%; text: "深色"; color: root.mode == "dark" ? Palette.ink : Palette.muted; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    TouchArea { x: 0; width: 50%; height: 100%; clicked => { root.mode = "light"; } }
+    TouchArea { x: parent.width / 2; width: 50%; height: 100%; clicked => { root.mode = "dark"; } }
+}
+
+component PrimaryButton {
+    in property <string> label;
+    in property <string> icon: "";
+    in property <bool> enabled: true;
+    in property <length> desired-width: 0px;
+    callback clicked();
+    height: 38px;
+    width: max(root.desired-width, content.preferred-width + 32px);
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 10px;
+        background: root.enabled ? Palette.primary : Palette.disabled-fill;
+        drop-shadow-blur: root.enabled ? 10px : 0px;
+        drop-shadow-offset-y: 3px;
+        drop-shadow-color: rgba(10, 99, 214, 0.24);
+        content := HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            padding-left: 16px;
+            padding-right: 16px;
+            if root.icon != "" : Rectangle {
+                width: 16px;
+                Glyph { kind: root.icon; tint: white; size: 16px; weight: 2.2; y: (parent.height - 16px) / 2; }
+            }
+            Text {
+                text: root.label;
+                color: white;
+                font-size: 12.8px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+    }
+    TouchArea {
+        clicked => { if (root.enabled) { root.clicked(); } }
+    }
+}
+
+component SecondaryButton {
+    in property <string> label;
+    in property <length> desired-width: 0px;
+    callback clicked();
+    height: 38px;
+    width: max(root.desired-width, label-text.preferred-width + 32px);
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 10px;
+        background: ta.pressed ? Palette.fill-hover : (ta.has-hover ? Palette.btn-fill : Palette.surface);
+        border-width: 1px;
+        border-color: Palette.border-strong;
+        label-text := Text {
+            text: root.label;
+            color: Palette.slate;
+            font-size: 12.6px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component RoundIconButton {
+    in property <string> kind;
+    in property <color> tint: Palette.soft;
+    in property <color> fill: transparent;
+    in property <color> fill-hover: Palette.fill-hover;
+    in property <color> stroke: transparent;
+    in property <length> size: 32px;
+    in property <length> icon-size: 16px;
+    callback clicked();
+    width: root.size;
+    height: root.size;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: root.size / 2;
+        background: ta.pressed ? Palette.blue-soft : (ta.has-hover ? root.fill-hover : root.fill);
+        border-width: root.stroke == transparent ? 0px : 1px;
+        border-color: root.stroke;
+    }
+    Glyph {
+        kind: root.kind;
+        tint: ta.pressed ? Palette.blue : root.tint;
+        size: root.icon-size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Pill {
+    in property <string> label;
+    in property <color> bg: Palette.chip;
+    in property <color> fg: Palette.slate-mid;
+    in property <string> icon: "";
+    in property <length> font-size: 10.2px;
+    height: 22px;
+    width: content.preferred-width + 16px;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 11px;
+        background: root.bg;
+        content := HorizontalLayout {
+            alignment: center;
+            spacing: 4px;
+            padding-left: 8px;
+            padding-right: 8px;
+            if root.icon != "" : Glyph { kind: root.icon; tint: root.fg; size: 11px; weight: 2.3; }
+            Text { text: root.label; color: root.fg; font-size: root.font-size; font-weight: 600; vertical-alignment: center; }
+        }
+    }
+}
+
+// Rounded-square category thumbnail with gradient or soft tint.
+component Thumb {
+    in property <length> size: 52px;
+    in property <string> category: "other";
+    in property <bool> soft: false;
+    in property <float> radius-pct: 25;
+    width: root.size;
+    height: root.size;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: root.size * root.radius-pct / 100;
+        background: root.soft ? Palette.chip : (root.category == "video" ? Palette.thumb-blue : (root.category == "audio" ? Palette.thumb-teal : (root.category == "archive" ? Palette.thumb-purple : (root.category == "doc" ? Palette.thumb-slate : Palette.thumb-blue))));
+        if root.category == "doc" && !root.soft : Rectangle { width: 100%; height: 100%; border-radius: parent.border-radius; background: Palette.blue-soft; }
+        Glyph {
+            kind: root.category == "video" ? "film" : (root.category == "audio" ? "music" : (root.category == "archive" ? "archive" : (root.category == "doc" ? "file" : "download")));
+            tint: root.soft ? Palette.blue-dim : (root.category == "doc" && !root.soft ? Palette.blue : white);
+            size: root.size * 0.46;
+            weight: 1.9;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+}
+
+// Active / paused / failed download row (102 px).
+component ActiveRow {
+    in property <DownloadInfo> info;
+    in property <bool> selected: false;
+    in property <bool> is-last: false;
+    callback select(string);
+    callback toggle(string);
+    callback remove(string);
+    callback context-menu(string, length, length);
+
+    height: 76px;
+
+    ta := TouchArea {
+        clicked => { root.select(root.info.id); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(root.info.id, ta.mouse-x, ta.mouse-y);
+            }
+        }
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 13px;
+        // No hover tint here: active rows are rebuilt several times a second
+        // while downloading (their speed/progress change), and a hover-driven
+        // background would shimmer. The buttons below carry the feedback.
+        background: root.selected ? Palette.selected-row : transparent;
+    }
+
+    Thumb {
+        x: 14px;
+        y: 18px;
+        size: 40px;
+        category: root.info.category;
+        radius-pct: 25;
+    }
+
+    Text {
+        x: 62px;
+        y: 14px;
+        width: parent.width - 62px - 150px;
+        height: 17px;
+        text: root.info.name;
+        color: Palette.ink;
+        font-size: 12.5px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        x: 62px;
+        y: 32px;
+        width: parent.width - 62px - 150px;
+        height: 14px;
+        text: root.info.meta;
+        color: Palette.muted;
+        font-size: 10.8px;
+        font-weight: 400;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    FlowRibbon {
+        x: 62px;
+        y: 48px;
+        width: parent.width - 62px - 120px;
+        height: 8px;
+        progress: root.info.progress / 100.0;
+    }
+
+    Text {
+        x: 62px;
+        y: 58px;
+        width: parent.width - 62px - 120px;
+        height: 13px;
+        text: root.info.micro;
+        color: root.info.status == "failed" ? Palette.red : Palette.soft;
+        font-size: 9.8px;
+        font-weight: 500;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Rectangle {
+        x: parent.width - 50px - 120px;
+        y: 14px;
+        width: 120px;
+        height: 16px;
+        Text {
+            width: 100%;
+            height: 100%;
+            text: root.info.speed != "" ? root.info.speed : (root.info.status == "failed" ? "需要重试" : "已暂停");
+            color: root.info.status == "active" ? Palette.ink : (root.info.status == "failed" ? Palette.red : Palette.amber);
+            font-size: root.info.status == "active" ? 12.5px : 11px;
+            font-weight: 600;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle {
+        x: parent.width - 50px - 120px;
+        y: 32px;
+        width: 120px;
+        height: 14px;
+        Text {
+            width: 100%;
+            height: 100%;
+            text: root.info.eta;
+            color: Palette.muted;
+            font-size: 10.5px;
+            font-weight: 500;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    // Action buttons are pure visuals; the always-present slot TouchAreas
+    // declared after them sit on top and forward the events. If a button's
+    // own TouchArea were on top instead, hovering it would flip ta.has-hover
+    // off, hide the hover-only button, and make it flicker.
+    // Pause/resume and delete sit at the right edge, always visible: this row
+    // is rebuilt several times a second while downloading (speed/progress
+    // change), and hover-only UI there would blink on every rebuild.
+    RoundIconButton {
+        x: parent.width - 44px;
+        y: 23px;
+        size: 30px;
+        icon-size: 15px;
+        fill: slot-toggle.has-hover ? Palette.btn-hover : (root.selected ? Palette.btn-hover : Palette.btn-fill);
+        stroke: root.selected ? Palette.blue-border : Palette.border;
+        tint: Palette.glyph;
+        kind: root.info.status == "active" || root.info.status == "paused" ? (root.info.status == "active" ? "pause" : "play") : "refresh";
+    }
+
+    RoundIconButton {
+        x: parent.width - 80px;
+        y: 23px;
+        size: 30px;
+        icon-size: 15px;
+        fill: slot-del.has-hover ? Palette.red-soft : Palette.btn-fill;
+        stroke: Palette.border;
+        tint: Palette.red;
+        kind: "trash";
+    }
+
+    slot-toggle := TouchArea {
+        x: parent.width - 44px;
+        y: 23px;
+        width: 30px;
+        height: 30px;
+        clicked => { root.toggle(root.info.id); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(root.info.id, parent.width - 44px + slot-toggle.mouse-x, 23px + slot-toggle.mouse-y);
+            }
+        }
+    }
+    slot-del := TouchArea {
+        x: parent.width - 80px;
+        y: 23px;
+        width: 30px;
+        height: 30px;
+        clicked => { root.remove(root.info.id); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(root.info.id, parent.width - 80px + slot-del.mouse-x, 23px + slot-del.mouse-y);
+            }
+        }
+    }
+
+    if !root.is-last : Rectangle {
+        x: 88px;
+        y: parent.height - 1px;
+        width: parent.width - 108px;
+        height: 1px;
+        background: Palette.divider;
+    }
+}
+
+// Queued "即将下载" row (68 px).
+component UpNextRow {
+    in property <DownloadInfo> info;
+    in property <bool> selected: false;
+    in property <bool> is-last: false;
+    callback select(string);
+    callback toggle(string);
+    callback remove(string);
+    callback context-menu(string, length, length);
+
+    height: 54px;
+
+    ta := TouchArea {
+        clicked => { root.select(root.info.id); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(root.info.id, ta.mouse-x, ta.mouse-y);
+            }
+        }
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 12px;
+        background: root.selected ? Palette.selected-row : (ta.has-hover || slot-pause.has-hover || slot-del.has-hover ? Palette.row-hover : transparent);
+    }
+
+    Thumb {
+        x: 14px;
+        y: 9px;
+        size: 36px;
+        category: root.info.category;
+        radius-pct: 25;
+    }
+    Text {
+        x: 58px;
+        y: 9px;
+        width: parent.width - 58px - 130px;
+        height: 16px;
+        text: root.info.name;
+        color: Palette.ink;
+        font-size: 12px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        x: 58px;
+        y: 26px;
+        width: parent.width - 58px - 130px;
+        height: 14px;
+        text: root.info.meta;
+        color: Palette.muted;
+        font-size: 10.5px;
+        font-weight: 400;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    queue-pill := Rectangle {
+        x: parent.width - 14px - self.width;
+        y: 16px;
+        height: 22px;
+        width: pill-content.preferred-width + 16px;
+        border-radius: 11px;
+        background: root.info.priority >= 2 ? Palette.blue-soft : Palette.teal-soft;
+        pill-content := HorizontalLayout {
+            alignment: center;
+            spacing: 4px;
+            padding-left: 7px;
+            padding-right: 7px;
+            Glyph {
+                kind: root.info.priority >= 2 ? "zap" : "clock";
+                tint: root.info.priority >= 2 ? Palette.blue : Palette.teal-ink;
+                size: 11px;
+                weight: 2;
+            }
+            Text {
+                text: root.info.pill;
+                color: root.info.priority >= 2 ? Palette.blue : Palette.teal-ink;
+                font-size: 10px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Pause and delete appear on hover, left of the priority pill.
+    // Pure visuals; the slot TouchAreas below sit on top and forward events
+    // (see ActiveRow for why a button's own TouchArea would flicker).
+    if ta.has-hover || slot-pause.has-hover || slot-del.has-hover : RoundIconButton {
+        x: queue-pill.x - 38px;
+        y: 12px;
+        size: 30px;
+        icon-size: 15px;
+        kind: "pause";
+        tint: Palette.glyph;
+        fill: slot-pause.has-hover ? Palette.btn-hover : Palette.btn-fill;
+        stroke: Palette.border;
+    }
+    if ta.has-hover || slot-pause.has-hover || slot-del.has-hover : RoundIconButton {
+        x: queue-pill.x - 76px;
+        y: 12px;
+        size: 30px;
+        icon-size: 15px;
+        kind: "trash";
+        tint: Palette.red;
+        fill: slot-del.has-hover ? Palette.red-soft : Palette.btn-fill;
+        stroke: Palette.border;
+    }
+
+    slot-pause := TouchArea {
+        x: queue-pill.x - 38px;
+        y: 12px;
+        width: 30px;
+        height: 30px;
+        clicked => { root.toggle(root.info.id); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(root.info.id, queue-pill.x - 38px + slot-pause.mouse-x, 12px + slot-pause.mouse-y);
+            }
+        }
+    }
+    slot-del := TouchArea {
+        x: queue-pill.x - 76px;
+        y: 12px;
+        width: 30px;
+        height: 30px;
+        clicked => { root.remove(root.info.id); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(root.info.id, queue-pill.x - 76px + slot-del.mouse-x, 12px + slot-del.mouse-y);
+            }
+        }
+    }
+
+    if !root.is-last : Rectangle {
+        x: 62px;
+        y: parent.height - 1px;
+        width: parent.width - 76px;
+        height: 1px;
+        background: Palette.divider;
+    }
+}
+
+// Completed download row (54 px).
+component DoneRow {
+    in property <DownloadInfo> info;
+    in property <bool> selected: false;
+    in property <bool> is-last: false;
+    callback select(string);
+    callback remove(string);
+    callback open-folder(string);
+    callback context-menu(string, length, length);
+
+    height: 54px;
+
+    ta := TouchArea {
+        clicked => { root.select(root.info.id); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(root.info.id, ta.mouse-x, ta.mouse-y);
+            }
+        }
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 12px;
+        background: root.selected ? Palette.selected-row : (ta.has-hover || slot-folder.has-hover || slot-del.has-hover ? Palette.row-hover : transparent);
+    }
+
+    Thumb {
+        x: 14px;
+        y: 10px;
+        size: 34px;
+        category: root.info.category;
+        radius-pct: 25;
+        soft: true;
+    }
+    Text {
+        x: 54px;
+        y: 9px;
+        width: parent.width - 54px - 110px;
+        height: 16px;
+        text: root.info.name;
+        color: Palette.ink;
+        font-size: 12px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        x: 54px;
+        y: 26px;
+        width: parent.width - 54px - 110px;
+        height: 14px;
+        text: root.info.meta;
+        color: Palette.muted;
+        font-size: 10.5px;
+        font-weight: 400;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Rectangle {
+        x: parent.width - 14px - 18px - 8px - 70px;
+        y: 18px;
+        width: 70px;
+        height: 16px;
+        Text {
+            width: 100%;
+            height: 100%;
+            text: root.info.time;
+            color: Palette.soft;
+            font-size: 10px;
+            font-weight: 500;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle {
+        x: parent.width - 14px - 18px;
+        y: 17px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: Palette.green-soft;
+        Glyph {
+            kind: "check";
+            tint: Palette.green;
+            size: 10px;
+            weight: 2.8;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+
+    // Reveal and delete appear on hover, left of the time text.
+    // Pure visuals; the slot TouchAreas below sit on top and forward events
+    // (see ActiveRow for why a button's own TouchArea would flicker).
+    if ta.has-hover || slot-folder.has-hover || slot-del.has-hover : RoundIconButton {
+        x: parent.width - 14px - 18px - 8px - 70px - 36px;
+        y: 12px;
+        size: 30px;
+        icon-size: 15px;
+        kind: "folder";
+        tint: Palette.blue;
+        fill: slot-folder.has-hover ? Palette.blue-hover : Palette.btn-fill;
+        stroke: Palette.border;
+    }
+    if ta.has-hover || slot-folder.has-hover || slot-del.has-hover : RoundIconButton {
+        x: parent.width - 14px - 18px - 8px - 70px - 72px;
+        y: 12px;
+        size: 30px;
+        icon-size: 15px;
+        kind: "trash";
+        tint: Palette.red;
+        fill: slot-del.has-hover ? Palette.red-soft : Palette.btn-fill;
+        stroke: Palette.border;
+    }
+
+    slot-folder := TouchArea {
+        x: parent.width - 14px - 18px - 8px - 70px - 36px;
+        y: 12px;
+        width: 30px;
+        height: 30px;
+        clicked => { root.open-folder(root.info.id); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(root.info.id, parent.width - 14px - 18px - 8px - 70px - 36px + slot-folder.mouse-x, 12px + slot-folder.mouse-y);
+            }
+        }
+    }
+    slot-del := TouchArea {
+        x: parent.width - 14px - 18px - 8px - 70px - 72px;
+        y: 12px;
+        width: 30px;
+        height: 30px;
+        clicked => { root.remove(root.info.id); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(root.info.id, parent.width - 14px - 18px - 8px - 70px - 72px + slot-del.mouse-x, 12px + slot-del.mouse-y);
+            }
+        }
+    }
+    if !root.is-last : Rectangle {
+        x: 54px;
+        y: parent.height - 1px;
+        width: parent.width - 68px;
+        height: 1px;
+        background: Palette.divider;
+    }
+}
+
+component SectionHeader {
+    in property <string> title;
+    in property <string> summary;
+    height: 24px;
+    Text {
+        x: 2px;
+        y: 0;
+        height: 100%;
+        text: root.title;
+        color: Palette.muted;
+        font-size: 9.8px;
+        font-weight: 600;
+        letter-spacing: 0.6px;
+        vertical-alignment: center;
+    }
+    Text {
+        x: parent.width - 180px;
+        y: 0;
+        width: 180px;
+        height: 100%;
+        text: root.summary;
+        color: Palette.muted;
+        font-size: 10px;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+
+component EmptyState {
+    in property <string> title;
+    in property <string> body;
+    in property <bool> show-new: true;
+    callback new-download();
+    height: 240px;
+    Rectangle {
+        x: (parent.width - 360px) / 2;
+        y: 16px;
+        width: 360px;
+        height: 208px;
+        border-radius: 16px;
+        background: Palette.surface;
+        border-width: 1px;
+        border-color: Palette.border;
+        VerticalLayout {
+            x: 20px;
+            y: 20px;
+            width: parent.width - 40px;
+            spacing: 6px;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 13px;
+                    background: Palette.ready-card;
+                    border-width: 1px;
+                    border-color: Palette.blue-border;
+                    Glyph { kind: "download"; tint: Palette.blue; size: 22px; weight: 2; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                }
+            }
+            Text { text: root.title; color: Palette.ink; font-size: 15px; font-weight: 600; horizontal-alignment: center; }
+            Text { text: root.body; color: Palette.muted; font-size: 11px; wrap: word-wrap; horizontal-alignment: center; }
+            if root.show-new : HorizontalLayout {
+                padding-top: 6px;
+                alignment: center;
+                PrimaryButton { label: "新建下载"; icon: "plus"; desired-width: 130px; clicked => { root.new-download(); } }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sidebar (252 px)
+// ---------------------------------------------------------------------------
+
+component NavItem {
+    in property <string> label;
+    in property <string> icon;
+    in property <string> count: "";
+    in property <string> shortcut: "";
+    in property <bool> active: false;
+    callback clicked();
+    height: 28px;
+
+    ta := TouchArea { clicked => { root.clicked(); } }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 8px;
+        background: root.active ? Palette.nav-active : (ta.has-hover ? Palette.nav-hover : transparent);
+        border-width: root.active ? 1px : 0px;
+        border-color: Palette.blue-border;
+    }
+    Glyph {
+        x: 10px;
+        y: 6px;
+        size: 14px;
+        kind: root.icon;
+        tint: root.active ? Palette.blue : Palette.muted;
+        weight: 1.8;
+    }
+    Text {
+        x: 30px;
+        y: 0;
+        height: 100%;
+        text: root.label;
+        color: root.active ? Palette.nav-ink : Palette.ink-nav;
+        font-size: 12px;
+        font-weight: root.active ? 600 : 500;
+        vertical-alignment: center;
+    }
+    if root.count != "" : Text {
+        x: parent.width - 42px;
+        y: 0;
+        width: 32px;
+        height: 100%;
+        text: root.count;
+        color: root.active ? Palette.blue : Palette.muted;
+        font-size: 10.5px;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+    if root.shortcut != "" : Text {
+        x: parent.width - 48px;
+        y: 0;
+        width: 38px;
+        height: 100%;
+        text: root.shortcut;
+        color: Palette.muted;
+        font-size: 10.5px;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+component StorageBar {
+    in property <float> frac: 0;
+    height: 6px;
+    Rectangle {
+        x: 0;
+        y: 1px;
+        width: parent.width;
+        height: 4px;
+        border-radius: 2px;
+        background: Palette.track;
+    }
+    Rectangle { x: 0; y: 0; width: 42px; height: 1.4px; border-radius: 0.7px; background: #0A78F0; }
+    Rectangle { x: 0; y: 2.3px; width: 42px; height: 1.4px; border-radius: 0.7px; background: #10A8D8; }
+    Rectangle { x: 0; y: 4.6px; width: 42px; height: 1.4px; border-radius: 0.7px; background: #12BDC5; }
+    if root.frac > 0.004 : Rectangle {
+        x: 44px;
+        y: 1px;
+        width: max(0px, (parent.width - 44px) * clamp(root.frac, 0, 1));
+        height: 4px;
+        border-radius: 2px;
+        background: Palette.progress;
+    }
+}
+
+component Sidebar {
+    in property <string> view;
+    in property <int> count-all;
+    in property <int> count-active;
+    in property <int> count-completed;
+    in property <int> count-video;
+    in property <int> count-audio;
+    in property <int> count-archive;
+    in property <int> count-doc;
+    in property <int> count-queued;
+    in property <string> storage-free;
+    in property <string> storage-of;
+    in property <string> storage-used;
+    in property <float> storage-frac;
+    in property <string> settings-shortcut;
+    callback set-view(string);
+    callback open-settings();
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Palette.sidebar;
+    }
+    Rectangle {
+        x: parent.width - 1px;
+        y: 0;
+        width: 1px;
+        height: parent.height;
+        background: Palette.divider-strong;
+    }
+
+    BrandMark { x: 14px; y: 38px; size: 26px; }
+    Text {
+        x: 46px;
+        y: 40px;
+        height: 22px;
+        text: "SwiftLoad";
+        color: Palette.ink;
+        font-size: 15px;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+
+    Text { x: 18px; y: 84px; height: 16px; text: "资源库"; color: Palette.muted; font-size: 11px; font-weight: 600; letter-spacing: 0.3px; vertical-alignment: center; }
+    NavItem { x: 8px; y: 102px; width: 172px; label: "全部下载"; icon: "download"; count: root.count-all + ""; active: root.view == "all"; clicked => { root.set-view("all"); } }
+    NavItem { x: 8px; y: 132px; width: 172px; label: "进行中"; icon: "bolt"; count: root.count-active + ""; active: root.view == "active"; clicked => { root.set-view("active"); } }
+    NavItem { x: 8px; y: 162px; width: 172px; label: "已完成"; icon: "check"; count: root.count-completed + ""; active: root.view == "completed"; clicked => { root.set-view("completed"); } }
+
+    Text { x: 18px; y: 210px; height: 16px; text: "分类"; color: Palette.muted; font-size: 11px; font-weight: 600; letter-spacing: 0.3px; vertical-alignment: center; }
+    NavItem { x: 8px; y: 228px; width: 172px; label: "视频"; icon: "film"; count: root.count-video + ""; active: root.view == "video"; clicked => { root.set-view("video"); } }
+    NavItem { x: 8px; y: 258px; width: 172px; label: "音频"; icon: "music"; count: root.count-audio + ""; active: root.view == "audio"; clicked => { root.set-view("audio"); } }
+    NavItem { x: 8px; y: 288px; width: 172px; label: "压缩包"; icon: "archive"; count: root.count-archive + ""; active: root.view == "archive"; clicked => { root.set-view("archive"); } }
+    NavItem { x: 8px; y: 318px; width: 172px; label: "文档"; icon: "file"; count: root.count-doc + ""; active: root.view == "doc"; clicked => { root.set-view("doc"); } }
+
+    Text { x: 18px; y: 366px; height: 16px; text: "自动化"; color: Palette.muted; font-size: 11px; font-weight: 600; letter-spacing: 0.3px; vertical-alignment: center; }
+    NavItem { x: 8px; y: 384px; width: 172px; label: "队列与调度"; icon: "sliders"; count: root.count-queued + ""; active: root.view == "queues"; clicked => { root.set-view("queues"); } }
+    NavItem { x: 8px; y: 414px; width: 172px; label: "链接抓取"; icon: "link"; active: root.view == "grabber"; clicked => { root.set-view("grabber"); } }
+    NavItem { x: 8px; y: 444px; width: 172px; label: "迷你模式"; icon: "mini"; active: root.view == "mini"; clicked => { root.set-view("mini"); } }
+
+    Rectangle {
+        x: 8px;
+        y: parent.height - 152px;
+        width: 172px;
+        height: 88px;
+        border-radius: 13px;
+        background: Palette.storage-card;
+        border-width: 1px;
+        border-color: Palette.blue-border;
+
+        Text { x: 12px; y: 10px; text: "存储空间"; color: Palette.soft; font-size: 9.5px; font-weight: 600; letter-spacing: 0.6px; }
+        Text { x: 12px; y: 22px; height: 24px; text: root.storage-free; color: Palette.ink; font-size: 18px; font-weight: 600; vertical-alignment: center; }
+        Text { x: parent.width - 12px - 80px; y: 32px; width: 80px; height: 14px; text: root.storage-of; color: Palette.muted; font-size: 9.8px; font-weight: 500; horizontal-alignment: right; vertical-alignment: center; }
+        StorageBar { x: 12px; y: 58px; width: 148px; frac: root.storage-frac; }
+        Text { x: 12px; y: 68px; height: 13px; text: root.storage-used; color: Palette.muted; font-size: 9.5px; font-weight: 500; vertical-alignment: center; }
+    }
+
+    NavItem {
+        x: 8px;
+        y: parent.height - 46px;
+        width: 172px;
+        label: "设置";
+        icon: "sliders";
+        shortcut: root.settings-shortcut;
+        clicked => { root.open-settings(); }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Inspector (340 px)
+// ---------------------------------------------------------------------------
+
+global Ui {
+    public pure function badge-bg(kind: string) -> color {
+        if (kind == "ok") { return Palette.green-soft; }
+        if (kind == "info") { return Palette.blue-soft; }
+        if (kind == "warn") { return Palette.amber-soft; }
+        if (kind == "danger") { return Palette.red-soft; }
+        return Palette.chip;
+    }
+    public pure function badge-fg(kind: string) -> color {
+        if (kind == "ok") { return Palette.green-ink; }
+        if (kind == "info") { return Palette.blue; }
+        if (kind == "warn") { return Palette.amber; }
+        if (kind == "danger") { return Palette.red; }
+        return Palette.slate-mid;
+    }
+}
+
+component LaneCell {
+    in property <bool> lit: false;
+    width: 48px;
+    height: 6px;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 3px;
+        background: root.lit ? Palette.progress : Palette.track;
+    }
+}
+
+component Inspector {
+    in property <SelectedInfo> selected;
+    callback inspector-action(string);
+    callback toggle-reveal(string);
+    callback change-dest(string);
+
+    width: 100%;
+    height: 100%;
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Palette.surface;
+    }
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 1px;
+        height: parent.height;
+        background: Palette.divider-strong;
+    }
+
+    Text { x: 18px; y: 16px; text: "检查器"; color: Palette.muted; font-size: 9.8px; font-weight: 600; letter-spacing: 0.8px; }
+    Glyph { x: parent.width - 38px; y: 14px; kind: "dots"; tint: Palette.muted; size: 16px; }
+    Rectangle { x: 18px; y: 36px; width: parent.width - 36px; height: 1px; background: Palette.divider; }
+
+    if root.selected.idle : VerticalLayout {
+        x: 18px;
+        y: 110px;
+        width: parent.width - 36px;
+        spacing: 8px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 52px;
+                height: 52px;
+                border-radius: 16px;
+                background: Palette.field;
+                border-width: 1px;
+                border-color: Palette.border;
+                Glyph { kind: "shield"; tint: Palette.faint; size: 24px; weight: 1.6; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            }
+        }
+        Text { text: "未选择任务"; color: Palette.ink; font-size: 13px; font-weight: 600; horizontal-alignment: center; }
+        Text { text: "选择一个下载任务，查看速度、来源、保存位置与连接通道。"; color: Palette.muted; font-size: 10.5px; wrap: word-wrap; horizontal-alignment: center; }
+    }
+
+    if !root.selected.idle : Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+
+        // ---- File card ------------------------------------------------------
+        Rectangle {
+            x: 18px;
+            y: 46px;
+            width: parent.width - 36px;
+            height: 108px;
+            border-radius: 13px;
+            background: Palette.card-soft;
+            border-width: 1px;
+            border-color: Palette.border;
+
+            Thumb { x: 12px; y: 12px; size: 36px; category: root.selected.category; radius-pct: 27; }
+            Text {
+                x: 56px;
+                y: 11px;
+                width: parent.width - 56px - 10px;
+                height: 17px;
+                text: root.selected.title;
+                color: Palette.ink;
+                font-size: 12px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                x: 56px;
+                y: 28px;
+                width: parent.width - 56px - 10px;
+                height: 13px;
+                text: root.selected.meta;
+                color: Palette.muted;
+                font-size: 9.5px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                x: 56px;
+                y: 44px;
+                width: parent.width - 56px - 8px;
+                height: 18px;
+                spacing: 4px;
+                if root.selected.badge != "" : Pill { label: root.selected.badge; bg: Ui.badge-bg(root.selected.badge-kind); fg: Ui.badge-fg(root.selected.badge-kind); }
+                Pill { label: root.selected.category == "video" ? "视频" : (root.selected.category == "audio" ? "音频" : (root.selected.category == "archive" ? "压缩包" : (root.selected.category == "doc" ? "文档" : "文件"))); bg: Palette.teal-soft; fg: Palette.teal-ink; }
+            }
+            Text {
+                x: 12px;
+                y: 84px;
+                width: parent.width - 24px;
+                height: 14px;
+                text: root.selected.details;
+                color: Palette.muted;
+                font-size: 9.2px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        // ---- Progress block ---------------------------------------------------
+        Text { x: 18px; y: 162px; height: 30px; text: root.selected.percent; color: Palette.ink; font-size: 22px; font-weight: 600; vertical-alignment: center; }
+        Text {
+            x: parent.width - 18px - 110px;
+            y: 170px;
+            width: 110px;
+            height: 18px;
+            text: root.selected.speed;
+            color: Palette.blue;
+            font-size: 11.5px;
+            font-weight: 600;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text { x: 18px; y: 194px; height: 14px; text: root.selected.size-line; color: Palette.muted; font-size: 9.8px; font-weight: 500; vertical-alignment: center; }
+        Text {
+            x: parent.width - 18px - 110px;
+            y: 194px;
+            width: 110px;
+            height: 14px;
+            text: root.selected.eta;
+            color: Palette.muted;
+            font-size: 9.8px;
+            font-weight: 500;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        FlowRibbon {
+            x: 18px;
+            y: 212px;
+            width: parent.width - 36px;
+            height: 8px;
+            progress: root.selected.progress / 100.0;
+        }
+        Rectangle { x: 18px; y: 232px; width: parent.width - 36px; height: 1px; background: Palette.divider; }
+
+        // ---- Connections ------------------------------------------------------
+        Text { x: 18px; y: 244px; text: "连接数"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.6px; }
+        Rectangle {
+            x: parent.width - 18px - self.width;
+            y: 241px;
+            width: 84px;
+            height: 18px;
+            border-radius: 9px;
+            background: Palette.blue-soft;
+            Text {
+                width: 100%;
+                height: 100%;
+                text: root.selected.lanes-text;
+                color: Palette.blue;
+                font-size: 9.5px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout { x: 18px; y: 264px; spacing: 8px; LaneCell { lit: root.selected.lane-cells > 0; } LaneCell { lit: root.selected.lane-cells > 1; } LaneCell { lit: root.selected.lane-cells > 2; } LaneCell { lit: root.selected.lane-cells > 3; } }
+        HorizontalLayout { x: 18px; y: 278px; spacing: 8px; LaneCell { lit: root.selected.lane-cells > 4; } LaneCell { lit: root.selected.lane-cells > 5; } LaneCell { lit: root.selected.lane-cells > 6; } LaneCell { lit: root.selected.lane-cells > 7; } }
+        HorizontalLayout { x: 18px; y: 292px; spacing: 8px; LaneCell { lit: root.selected.lane-cells > 8; } LaneCell { lit: root.selected.lane-cells > 9; } LaneCell { lit: root.selected.lane-cells > 10; } LaneCell { lit: root.selected.lane-cells > 11; } }
+        HorizontalLayout { x: 18px; y: 306px; spacing: 8px; LaneCell { lit: root.selected.lane-cells > 12; } LaneCell { lit: root.selected.lane-cells > 13; } LaneCell { lit: root.selected.lane-cells > 14; } LaneCell { lit: root.selected.lane-cells > 15; } }
+        Text {
+            x: 18px;
+            y: 326px;
+            width: parent.width - 36px;
+            height: 14px;
+            text: root.selected.lane-note;
+            color: Palette.muted;
+            font-size: 9.5px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle { x: 18px; y: 348px; width: parent.width - 36px; height: 1px; background: Palette.divider; }
+
+        // ---- Source & destination --------------------------------------------
+        Text { x: 18px; y: 360px; text: "来源"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.6px; }
+        Glyph { x: 18px; y: 380px; kind: "globe"; tint: Palette.soft; size: 14px; weight: 1.7; }
+        Text {
+            x: 36px;
+            y: 378px;
+            width: parent.width - 36px - 18px - 60px;
+            height: 17px;
+            text: root.selected.host-label;
+            color: Palette.ink;
+            font-size: 11px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            x: parent.width - 18px - self.width;
+            y: 379px;
+            width: tls-row.preferred-width + 14px;
+            height: 18px;
+            border-radius: 9px;
+            background: root.selected.https ? Palette.green-soft : Palette.amber-soft;
+            tls-row := HorizontalLayout {
+                alignment: center;
+                spacing: 3px;
+                padding-left: 7px;
+                padding-right: 7px;
+                Glyph { kind: root.selected.https ? "shield" : "lock"; tint: root.selected.https ? Palette.green-ink : Palette.amber; size: 10px; weight: 2.2; }
+                Text { text: root.selected.https ? "HTTPS" : "HTTP"; color: root.selected.https ? Palette.green-ink : Palette.amber; font-size: 9.5px; font-weight: 600; vertical-alignment: center; }
+            }
+        }
+        Glyph { x: 18px; y: 404px; kind: "folder"; tint: Palette.soft; size: 14px; weight: 1.7; }
+        Text {
+            x: 36px;
+            y: 402px;
+            width: parent.width - 36px - 18px - 50px;
+            height: 17px;
+            text: root.selected.dest;
+            color: Palette.ink;
+            font-size: 10.5px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            x: parent.width - 18px - 44px;
+            y: 398px;
+            width: 44px;
+            height: 24px;
+            border-radius: 7px;
+            background: change-ta.has-hover ? Palette.blue-soft : transparent;
+            Text { width: 100%; height: 100%; text: "更改"; color: Palette.blue; font-size: 10px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+            change-ta := TouchArea { clicked => { root.change-dest(root.selected.id); } }
+        }
+        Rectangle { x: 18px; y: 430px; width: parent.width - 36px; height: 1px; background: Palette.divider; }
+
+        // ---- Reveal toggle ----------------------------------------------------
+        Text { x: 18px; y: 442px; height: 15px; text: "完成后打开所在文件夹"; color: Palette.ink; font-size: 11px; font-weight: 500; vertical-alignment: center; }
+        Text { x: 18px; y: 458px; height: 13px; text: root.selected.reveal-sub; color: Palette.muted; font-size: 9.5px; font-weight: 500; vertical-alignment: center; }
+        Toggle {
+            x: parent.width - 18px - 32px;
+            y: 444px;
+            on: root.selected.reveal;
+            toggled(v) => { root.toggle-reveal(root.selected.id); }
+        }
+
+        // ---- Speed history ----------------------------------------------------
+        Text { x: 18px; y: 486px; text: "速度 · 最近 60 秒"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.6px; }
+        Text {
+            x: parent.width - 18px - 120px;
+            y: 486px;
+            width: 120px;
+            height: 12px;
+            text: root.selected.avg;
+            color: Palette.muted;
+            font-size: 9.5px;
+            font-weight: 500;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            x: 18px;
+            y: 502px;
+            width: parent.width - 36px;
+            height: 80px;
+            border-radius: 10px;
+            background: Palette.card-soft;
+            border-width: 1px;
+            border-color: Palette.divider-strong;
+
+            if root.selected.has-chart : Rectangle {
+                x: 10px;
+                y: 8px;
+                width: 204px;
+                height: 44px;
+                clip: true;
+                Path {
+                    width: 100%;
+                    height: 100%;
+                    viewbox-width: 204;
+                    viewbox-height: 44;
+                    commands: root.selected.spark-area;
+                    fill: Palette.spark-area;
+                    stroke-width: 0px;
+                }
+                Path {
+                    width: 100%;
+                    height: 100%;
+                    viewbox-width: 204;
+                    viewbox-height: 44;
+                    commands: root.selected.spark;
+                    stroke: Palette.blue-bright;
+                    stroke-width: 2px;
+                    stroke-line-cap: LineCap.round;
+                    stroke-line-join: LineJoin.round;
+                    fill: transparent;
+                }
+                Rectangle {
+                    x: (root.selected.dot-x - 2) * 1px;
+                    y: (root.selected.dot-y - 2) * 1px;
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: Palette.blue-bright;
+                }
+            }
+            if !root.selected.has-chart : Text {
+                x: 12px;
+                y: 28px;
+                width: parent.width - 24px;
+                height: 20px;
+                text: "下载过程中生成速度曲线";
+                color: Palette.faint;
+                font-size: 9.5px;
+                font-weight: 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            Text { x: 10px; y: 62px; height: 12px; text: root.selected.now; color: Palette.soft; font-size: 8.8px; font-weight: 500; vertical-alignment: center; }
+            Text {
+                x: parent.width - 10px - 100px;
+                y: 62px;
+                width: 100px;
+                height: 12px;
+                text: root.selected.peak;
+                color: Palette.soft;
+                font-size: 8.8px;
+                font-weight: 500;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+
+        // ---- Queue summary & primary action ----------------------------------
+        Glyph { x: 18px; y: 596px; kind: "list"; tint: Palette.soft; size: 13px; weight: 1.9; }
+        Text { x: 35px; y: 594px; height: 15px; text: root.selected.queue; color: Palette.soft; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+        Text {
+            x: parent.width - 18px - 120px;
+            y: 594px;
+            width: 120px;
+            height: 15px;
+            text: root.selected.priority-text;
+            color: Palette.muted;
+            font-size: 10px;
+            font-weight: 500;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Rectangle { x: 18px; y: 616px; width: parent.width - 36px; height: 1px; background: Palette.divider; }
+        PrimaryButton {
+            x: 18px;
+            y: 628px;
+            width: parent.width - 36px;
+            height: 34px;
+            label: root.selected.action;
+            icon: root.selected.action-kind == "active" ? "pause" : (root.selected.action-kind == "completed" ? "folder" : (root.selected.action-kind == "failed" ? "refresh" : "play"));
+            clicked => { root.inspector-action(root.selected.id); }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Toolbar & download list (main pane, 848 px at the 1440 design size)
+// ---------------------------------------------------------------------------
+
+component Toolbar {
+    in property <string> view-title;
+    in property <string> active-pill;
+    in property <bool> active-pill-on: true;
+    in property <string> search-key: "⌘F";
+    in-out property <string> search-text;
+    callback filter-changed(string);
+    callback open-add();
+    callback open-menu();
+
+    height: 52px;
+
+    Rectangle {
+        x: 18px;
+        y: 12px;
+        height: 28px;
+        width: title-text.preferred-width + (root.active-pill != "" ? 10px + pill-box.width : 0px);
+        title-text := Text {
+            x: 0;
+            y: 0;
+            height: 28px;
+            text: root.view-title;
+            color: Palette.ink;
+            font-size: 16px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        pill-box := Rectangle {
+            x: title-text.preferred-width + 10px;
+            y: 3px;
+            height: 22px;
+            width: pill-row.preferred-width + 18px;
+            border-radius: 11px;
+            background: root.active-pill != ""
+                ? (root.active-pill-on ? Palette.teal-soft : Palette.chip)
+                : transparent;
+            pill-row := HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                padding-left: 11px;
+                padding-right: 11px;
+                if root.active-pill != "" : Rectangle { width: 6px; height: 6px; border-radius: 3px; background: root.active-pill-on ? Palette.teal : Palette.faint; }
+                Text { text: root.active-pill; color: root.active-pill-on ? Palette.teal-ink : Palette.muted; font-size: 11.2px; font-weight: 600; vertical-alignment: center; }
+            }
+        }
+    }
+
+    // Search field, centred in the toolbar
+    Rectangle {
+        x: (parent.width - 160px) / 2;
+        y: 12px;
+        width: 160px;
+        height: 28px;
+        border-radius: 8px;
+        background: Palette.surface;
+        border-width: 1px;
+        border-color: search-input.has-focus ? Palette.focus-ring : Palette.border-strong;
+        Glyph { x: 9px; y: 7px; kind: "search"; tint: Palette.muted; size: 12px; weight: 2; }
+        search-input := TextInput {
+            x: 26px;
+            y: 3px;
+            width: parent.width - 26px - 36px;
+            height: 22px;
+            font-size: 11.5px;
+            color: Palette.ink;
+            vertical-alignment: center;
+            single-line: true;
+            text <=> root.search-text;
+            edited => { root.filter-changed(self.text); }
+        }
+        if root.search-text == "" : Text {
+            x: 26px;
+            y: 3px;
+            height: 22px;
+            text: "搜索下载";
+            color: Palette.faint;
+            font-size: 11.5px;
+            font-weight: 400;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            x: parent.width - 9px - 22px;
+            y: 5px;
+            width: 22px;
+            height: 18px;
+            border-radius: 5px;
+            background: Palette.chip;
+            border-width: 1px;
+            border-color: Palette.border;
+            Text { width: 100%; height: 100%; text: root.search-key; color: Palette.muted; font-size: 9.5px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+        }
+    }
+
+    // New Download — icon + label centered as one group. Positions are
+    // hardcoded (group = 12px icon + 6px gap + 24px label = 42px in an
+    // 88px box) because binding-driven geometry misplaces fixed glyphs.
+    Rectangle {
+        x: parent.width - 126px;
+        y: 12px;
+        width: 88px;
+        height: 28px;
+        border-radius: 8px;
+        background: Palette.primary;
+        drop-shadow-blur: 8px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: rgba(10, 99, 214, 0.26);
+        Glyph {
+            kind: "plus";
+            tint: white;
+            size: 12px;
+            weight: 2.4;
+            x: 23px;
+            y: 8px;
+        }
+        Text {
+            text: "新建";
+            color: white;
+            font-size: 11.5px;
+            font-weight: 600;
+            x: 41px;
+            y: 0;
+            height: 100%;
+            vertical-alignment: center;
+        }
+        TouchArea { clicked => { root.open-add(); } }
+    }
+
+    // More menu button
+    Rectangle {
+        x: parent.width - 36px;
+        y: 12px;
+        width: 24px;
+        height: 28px;
+        border-radius: 7px;
+        background: more-ta.pressed ? Palette.blue-soft : (more-ta.has-hover ? Palette.fill-hover : transparent);
+        Glyph { kind: "dots"; tint: Palette.muted; size: 18px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+        more-ta := TouchArea { clicked => { root.open-menu(); } }
+    }
+}
+
+component DownloadList {
+    in property <[DownloadInfo]> active-items;
+    in property <[DownloadInfo]> queued-items;
+    in property <[DownloadInfo]> done-items;
+    in property <string> summary-active;
+    in property <string> summary-queued;
+    in property <string> summary-done;
+    in property <string> empty-title;
+    in property <string> empty-body;
+    in property <bool> show-empty-new;
+    in property <string> selected-id;
+    callback select(string);
+    callback toggle(string);
+    callback remove(string);
+    callback open-folder(string);
+    callback context-menu(string, length, length);
+    callback new-download();
+
+    sv := ScrollView {
+        width: 100%;
+        height: 100%;
+        vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+        VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 16px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 0px;
+
+            if root.active-items.length > 0 : SectionHeader { title: "下载中"; summary: root.summary-active; }
+            if root.active-items.length > 0 : Rectangle {
+                width: 100%;
+                height: root.active-items.length * 76px + 6px;
+                border-radius: 14px;
+                background: Palette.surface;
+                border-width: 1px;
+                border-color: Palette.border;
+                drop-shadow-blur: 18px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: rgba(16, 32, 64, 0.05);
+                for item[idx] in root.active-items : ActiveRow {
+                    x: 1px;
+                    y: 3px + idx * 76px;
+                    width: parent.width - 2px;
+                    info: item;
+                    selected: root.selected-id == item.id;
+                    is-last: idx == root.active-items.length - 1;
+                    select(id) => { root.select(id); }
+                    toggle(id) => { root.toggle(id); }
+                    remove(id) => { root.remove(id); }
+                    context-menu(id, lx, ly) => {
+                        root.context-menu(
+                            id,
+                            205px + lx,
+                            52px + 8px + 24px + 3px + idx * 76px - sv.content-y + ly
+                        );
+                    }
+                }
+            }
+            if root.active-items.length > 0 : Rectangle { height: 12px; width: 100%; background: transparent; }
+
+            if root.queued-items.length > 0 : SectionHeader { title: "即将下载"; summary: root.summary-queued; }
+            if root.queued-items.length > 0 : Rectangle {
+                width: 100%;
+                height: root.queued-items.length * 54px + 6px;
+                border-radius: 14px;
+                background: Palette.surface;
+                border-width: 1px;
+                border-color: Palette.border;
+                drop-shadow-blur: 18px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: rgba(16, 32, 64, 0.05);
+                for item[idx] in root.queued-items : UpNextRow {
+                    x: 1px;
+                    y: 3px + idx * 54px;
+                    width: parent.width - 2px;
+                    info: item;
+                    selected: root.selected-id == item.id;
+                    is-last: idx == root.queued-items.length - 1;
+                    select(id) => { root.select(id); }
+                    toggle(id) => { root.toggle(id); }
+                    remove(id) => { root.remove(id); }
+                    context-menu(id, lx, ly) => {
+                        root.context-menu(
+                            id,
+                            205px + lx,
+                            52px + 8px
+                                + (root.active-items.length > 0 ? 24px + root.active-items.length * 76px + 12px : 0px)
+                                + 24px + 3px + idx * 54px - sv.content-y + ly
+                        );
+                    }
+                }
+            }
+            if root.queued-items.length > 0 : Rectangle { height: 12px; width: 100%; background: transparent; }
+
+            if root.done-items.length > 0 : SectionHeader { title: "已完成"; summary: root.summary-done; }
+            if root.done-items.length > 0 : Rectangle {
+                width: 100%;
+                height: root.done-items.length * 54px + 6px;
+                border-radius: 14px;
+                background: Palette.surface;
+                border-width: 1px;
+                border-color: Palette.border;
+                drop-shadow-blur: 18px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: rgba(16, 32, 64, 0.05);
+                for item[idx] in root.done-items : DoneRow {
+                    x: 1px;
+                    y: 3px + idx * 54px;
+                    width: parent.width - 2px;
+                    info: item;
+                    selected: root.selected-id == item.id;
+                    is-last: idx == root.done-items.length - 1;
+                    select(id) => { root.select(id); }
+                    remove(id) => { root.remove(id); }
+                    open-folder(id) => { root.open-folder(id); }
+                    context-menu(id, lx, ly) => {
+                        root.context-menu(
+                            id,
+                            205px + lx,
+                            52px + 8px
+                                + (root.active-items.length > 0 ? 24px + root.active-items.length * 76px + 12px : 0px)
+                                + (root.queued-items.length > 0 ? 24px + root.queued-items.length * 54px + 12px : 0px)
+                                + 24px + 3px + idx * 54px - sv.content-y + ly
+                        );
+                    }
+                }
+            }
+
+            if root.active-items.length == 0 && root.queued-items.length == 0 && root.done-items.length == 0 : EmptyState {
+                title: root.empty-title;
+                body: root.empty-body;
+                show-new: root.show-empty-new;
+                new-download => { root.new-download(); }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Queues & Schedule (real queue order + concurrency) — main-pane view
+// ---------------------------------------------------------------------------
+
+component QueuesView {
+    in property <[DownloadInfo]> active-items;
+    in property <[DownloadInfo]> queued-items;
+    in property <string> summary-active;
+    in property <string> summary-queued;
+    in property <string> selected-id;
+    callback select(string);
+    callback toggle(string);
+    callback remove(string);
+    callback context-menu(string, length, length);
+    callback open-settings();
+
+    sv := ScrollView {
+        width: 100%;
+        height: 100%;
+        vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+        VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 16px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 0px;
+
+            Rectangle {
+                width: 100%;
+                height: 80px;
+                border-radius: 13px;
+                background: Palette.ready-card;
+                border-width: 1px;
+                border-color: Palette.blue-border;
+                Text { x: 16px; y: 12px; text: "队列如何工作"; color: Palette.ink; font-size: 12px; font-weight: 600; }
+                Text {
+                    x: 16px;
+                    y: 30px;
+                    width: parent.width - 160px;
+                    text: "排队任务按优先级依次启动——高、中、低——同优先级内先添加的先开始；暂停进行中的任务会把名额让给下一个。";
+                    color: Palette.slate-mid;
+                    font-size: 10.5px;
+                    wrap: word-wrap;
+                }
+                SecondaryButton {
+                    x: parent.width - 16px - self.width;
+                    y: 12px;
+                    label: "队列设置";
+                    clicked => { root.open-settings(); }
+                }
+            }
+            Rectangle { height: 10px; width: 100%; background: transparent; }
+
+            if root.active-items.length > 0 : SectionHeader { title: "当前下载"; summary: root.summary-active; }
+            if root.active-items.length > 0 : Rectangle {
+                width: 100%;
+                height: root.active-items.length * 76px + 6px;
+                border-radius: 14px;
+                background: Palette.surface;
+                border-width: 1px;
+                border-color: Palette.border;
+                drop-shadow-blur: 18px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: rgba(16, 32, 64, 0.05);
+                for item[idx] in root.active-items : ActiveRow {
+                    x: 1px;
+                    y: 3px + idx * 76px;
+                    width: parent.width - 2px;
+                    info: item;
+                    selected: root.selected-id == item.id;
+                    is-last: idx == root.active-items.length - 1;
+                    select(id) => { root.select(id); }
+                    toggle(id) => { root.toggle(id); }
+                    remove(id) => { root.remove(id); }
+                    context-menu(id, lx, ly) => {
+                        root.context-menu(
+                            id,
+                            205px + lx,
+                            52px + 8px + 80px + 10px + 24px + 3px + idx * 76px - sv.content-y + ly
+                        );
+                    }
+                }
+            }
+            if root.active-items.length > 0 : Rectangle { height: 12px; width: 100%; background: transparent; }
+
+            if root.queued-items.length > 0 : SectionHeader { title: "即将下载 · 启动顺序"; summary: root.summary-queued; }
+            if root.queued-items.length > 0 : Rectangle {
+                width: 100%;
+                height: root.queued-items.length * 54px + 6px;
+                border-radius: 14px;
+                background: Palette.surface;
+                border-width: 1px;
+                border-color: Palette.border;
+                drop-shadow-blur: 18px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: rgba(16, 32, 64, 0.05);
+                for item[idx] in root.queued-items : UpNextRow {
+                    x: 1px;
+                    y: 3px + idx * 54px;
+                    width: parent.width - 2px;
+                    info: item;
+                    selected: root.selected-id == item.id;
+                    is-last: idx == root.queued-items.length - 1;
+                    select(id) => { root.select(id); }
+                    toggle(id) => { root.toggle(id); }
+                    remove(id) => { root.remove(id); }
+                    context-menu(id, lx, ly) => {
+                        root.context-menu(
+                            id,
+                            205px + lx,
+                            52px + 8px + 80px + 10px
+                                + (root.active-items.length > 0 ? 24px + root.active-items.length * 76px + 12px : 0px)
+                                + 24px + 3px + idx * 54px - sv.content-y + ly
+                        );
+                    }
+                }
+            }
+
+            if root.active-items.length == 0 && root.queued-items.length == 0 : EmptyState {
+                title: "队列已空";
+                body: "没有等待开始的任务；名额空闲时，新下载会立即开始。";
+                show-new: false;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Link Grabber — paste text, extract http(s) links, queue the ones you pick
+// ---------------------------------------------------------------------------
+
+component GrabberView {
+    in property <[GrabbedLink]> links;
+    in property <int> checked-count;
+    in property <string> error-text;
+    in-out property <string> input-text;
+    callback find-links();
+    callback clear-links();
+    callback toggle-link(int);
+    callback download-selected();
+
+    ScrollView {
+        width: 100%;
+        height: 100%;
+        vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+        VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 16px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 0px;
+
+            Text {
+                width: 100%;
+                text: "粘贴文本、网页源码或链接列表。SwiftLoad 会找出所有 http(s) 地址，勾选要保留的链接后一起加入队列。";
+                color: Palette.muted;
+                font-size: 12.3px;
+                wrap: word-wrap;
+            }
+            Rectangle { height: 12px; width: 100%; background: transparent; }
+
+            Rectangle {
+                width: 100%;
+                height: 156px;
+                border-radius: 14px;
+                background: Palette.surface;
+                border-width: 1px;
+                border-color: grab-input.has-focus ? Palette.focus-ring : Palette.border-strong;
+                grab-input := TextInput {
+                    x: 16px;
+                    y: 12px;
+                    width: parent.width - 32px;
+                    height: parent.height - 24px;
+                    single-line: false;
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    color: Palette.ink;
+                    text <=> root.input-text;
+                }
+                if root.input-text == "" : Text {
+                    x: 16px;
+                    y: 12px;
+                    width: parent.width - 32px;
+                    text: "示例:  https://example.com/archive.zip   https://example.org/manual.pdf";
+                    color: Palette.faint;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+            Rectangle { height: 12px; width: 100%; background: transparent; }
+
+            HorizontalLayout {
+                height: 38px;
+                width: 100%;
+                spacing: 10px;
+                PrimaryButton { label: "查找链接"; icon: "search"; clicked => { root.find-links(); } }
+                SecondaryButton { label: "清空"; clicked => { root.clear-links(); } }
+                Rectangle { background: transparent; }
+            }
+
+            if root.error-text != "" : Rectangle { height: 10px; width: 100%; background: transparent; }
+            if root.error-text != "" : Text {
+                width: 100%;
+                text: root.error-text;
+                color: Palette.red;
+                font-size: 11.8px;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+
+            if root.links.length > 0 : Rectangle { height: 18px; width: 100%; background: transparent; }
+            if root.links.length > 0 : SectionHeader { title: "发现的链接"; summary: root.links.length + " 个链接 · " + root.checked-count + " 个已选"; }
+            if root.links.length > 0 : Rectangle {
+                width: 100%;
+                height: root.links.length * 58px + 8px;
+                border-radius: 18px;
+                background: Palette.surface;
+                border-width: 1px;
+                border-color: Palette.border;
+                drop-shadow-blur: 18px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: rgba(16, 32, 64, 0.05);
+                for link[idx] in root.links : Rectangle {
+                    x: 1px;
+                    y: 4px + idx * 58px;
+                    width: parent.width - 2px;
+                    height: 58px;
+                    TouchArea { clicked => { root.toggle-link(idx); } }
+                    Rectangle {
+                        x: 20px;
+                        y: 20px;
+                        width: 18px;
+                        height: 18px;
+                        border-radius: 5px;
+                        background: link.checked ? Palette.primary : Palette.surface;
+                        border-width: link.checked ? 0px : 1.5px;
+                        border-color: Palette.border-strong;
+                        if link.checked : Glyph { kind: "check"; tint: white; size: 11px; weight: 3; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                    }
+                    Text {
+                        x: 50px;
+                        y: 9px;
+                        width: parent.width - 50px - 20px;
+                        height: 20px;
+                        text: link.label;
+                        color: Palette.ink;
+                        font-size: 13px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        x: 50px;
+                        y: 29px;
+                        width: parent.width - 50px - 20px;
+                        height: 17px;
+                        text: link.host + "  ·  " + link.url;
+                        color: Palette.muted;
+                        font-size: 11.2px;
+                        font-weight: 400;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if idx < root.links.length - 1 : Rectangle { x: 50px; y: parent.height - 1px; width: parent.width - 70px; height: 1px; background: Palette.divider; }
+                }
+            }
+            if root.links.length > 0 : Rectangle { height: 12px; width: 100%; background: transparent; }
+            if root.links.length > 0 : HorizontalLayout {
+                height: 38px;
+                width: 100%;
+                spacing: 10px;
+                PrimaryButton {
+                    label: "下载所选 (" + root.checked-count + ")";
+                    icon: "download";
+                    enabled: root.checked-count > 0;
+                    clicked => { root.download-selected(); }
+                }
+                Rectangle { background: transparent; }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Mini Mode — compact 480 px panel (Rust resizes the window to 480 x 400)
+// ---------------------------------------------------------------------------
+
+component MiniView {
+    in property <bool> empty;
+    in property <DownloadInfo> primary;
+    in property <[DownloadInfo]> others;
+    in property <string> active-pill;
+    in property <bool> active-pill-on;
+    in property <string> footer-text;
+    callback toggle(string);
+    callback expand();
+    callback open-add();
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Palette.window;
+
+        BrandMark { x: 18px; y: 14px; size: 26px; }
+        Text { x: 52px; y: 12px; height: 30px; text: "SwiftLoad"; color: Palette.ink; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+        if root.active-pill != "" : Rectangle {
+            x: 142px;
+            y: 17px;
+            height: 22px;
+            width: mini-pill.preferred-width + 20px;
+            border-radius: 11px;
+            background: root.active-pill-on ? Palette.teal-soft : Palette.chip;
+            mini-pill := HorizontalLayout {
+                alignment: center;
+                spacing: 5px;
+                padding-left: 10px;
+                padding-right: 10px;
+                Rectangle { width: 6px; height: 6px; border-radius: 3px; background: root.active-pill-on ? Palette.teal : Palette.faint; }
+                Text { text: root.active-pill; color: root.active-pill-on ? Palette.teal-ink : Palette.muted; font-size: 10.8px; font-weight: 600; vertical-alignment: center; }
+            }
+        }
+        RoundIconButton { x: parent.width - 80px; y: 12px; size: 30px; icon-size: 15px; kind: "plus"; tint: Palette.blue; fill: white; fill-hover: Palette.blue-soft; stroke: Palette.border; clicked => { root.open-add(); } }
+        RoundIconButton { x: parent.width - 44px; y: 12px; size: 30px; icon-size: 14px; kind: "expand"; tint: Palette.blue; fill: Palette.blue-soft; fill-hover: Palette.blue-hover; stroke: Palette.blue-border; clicked => { root.expand(); } }
+
+        if root.empty : Rectangle {
+            x: 16px;
+            y: 58px;
+            width: parent.width - 32px;
+            height: 200px;
+            border-radius: 18px;
+            background: Palette.surface;
+            border-width: 1px;
+            border-color: Palette.border;
+            VerticalLayout {
+                x: 24px;
+                y: 28px;
+                width: parent.width - 48px;
+                spacing: 8px;
+                alignment: center;
+                Text { text: "暂无进行中的下载"; color: Palette.ink; font-size: 15px; font-weight: 600; horizontal-alignment: center; }
+                Text { text: "添加一个链接即可开始下载。"; color: Palette.muted; font-size: 11.8px; horizontal-alignment: center; }
+                HorizontalLayout { alignment: center; padding-top: 6px; PrimaryButton { label: "新建下载"; icon: "plus"; desired-width: 150px; clicked => { root.open-add(); } } }
+            }
+        }
+
+        if !root.empty : Rectangle {
+            x: 16px;
+            y: 56px;
+            width: parent.width - 32px;
+            height: 156px;
+            border-radius: 18px;
+            background: Palette.surface;
+            border-width: 1px;
+            border-color: Palette.border;
+            drop-shadow-blur: 18px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: rgba(16, 32, 64, 0.06);
+
+            Thumb { x: 16px; y: 16px; size: 44px; category: root.primary.category; radius-pct: 25; }
+            Text {
+                x: 72px;
+                y: 15px;
+                width: parent.width - 72px - 66px;
+                height: 20px;
+                text: root.primary.name;
+                color: Palette.ink;
+                font-size: 14px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                x: 72px;
+                y: 35px;
+                width: parent.width - 72px - 66px;
+                height: 16px;
+                text: root.primary.meta;
+                color: Palette.muted;
+                font-size: 11.3px;
+                font-weight: 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            RoundIconButton {
+                x: parent.width - 16px - 34px;
+                y: 18px;
+                size: 34px;
+                icon-size: 15px;
+                fill: Palette.btn-fill;
+                fill-hover: Palette.btn-hover;
+                stroke: Palette.border;
+                tint: Palette.glyph;
+                kind: root.primary.status == "active" || root.primary.status == "paused" ? (root.primary.status == "active" ? "pause" : "play") : "refresh";
+                clicked => { root.toggle(root.primary.id); }
+            }
+            Text { x: 16px; y: 72px; height: 36px; text: root.primary.progress + "%"; color: Palette.ink; font-size: 26px; font-weight: 600; vertical-alignment: center; }
+            Text {
+                x: parent.width - 16px - 150px;
+                y: 80px;
+                width: 150px;
+                height: 22px;
+                text: root.primary.speed != "" ? root.primary.speed : (root.primary.pill != "" ? root.primary.pill : root.primary.time);
+                color: root.primary.speed != "" ? Palette.blue : Palette.muted;
+                font-size: 12.8px;
+                font-weight: 600;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            FlowRibbon {
+                x: 16px;
+                y: 112px;
+                width: parent.width - 32px;
+                height: 10px;
+                progress: root.primary.progress / 100.0;
+                lane-zone: 52px;
+            }
+            Text {
+                x: 16px;
+                y: 128px;
+                width: parent.width - 32px - 130px;
+                height: 15px;
+                text: root.primary.micro;
+                color: Palette.soft;
+                font-size: 10.5px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                x: parent.width - 16px - 130px;
+                y: 128px;
+                width: 130px;
+                height: 15px;
+                text: root.primary.eta;
+                color: Palette.muted;
+                font-size: 10.5px;
+                font-weight: 500;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        for item[idx] in root.others : Rectangle {
+            x: 16px;
+            y: 222px + idx * 44px;
+            width: parent.width - 32px;
+            height: 40px;
+            border-radius: 12px;
+            background: Palette.surface;
+            border-width: 1px;
+            border-color: Palette.border;
+            Thumb { x: 8px; y: 8px; size: 24px; category: item.category; radius-pct: 25; }
+            Text {
+                x: 42px;
+                y: 5px;
+                width: parent.width - 42px - 104px;
+                height: 17px;
+                text: item.name;
+                color: Palette.ink;
+                font-size: 11.8px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Rectangle {
+                x: 42px;
+                y: 25px;
+                width: parent.width - 42px - 104px;
+                height: 4px;
+                border-radius: 2px;
+                background: Palette.track;
+                Rectangle {
+                    x: 0;
+                    y: 0;
+                    height: 4px;
+                    width: parent.width * clamp(item.progress / 100.0, 0, 1);
+                    border-radius: 2px;
+                    background: Palette.progress;
+                }
+            }
+            Text {
+                x: parent.width - 8px - 92px;
+                y: 0;
+                width: 92px;
+                height: 100%;
+                text: item.speed != "" ? item.speed : (item.pill != "" ? item.pill : (item.status == "paused" ? "已暂停" : item.time));
+                color: item.status == "active" ? Palette.blue : Palette.muted;
+                font-size: 10.6px;
+                font-weight: 500;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            TouchArea { clicked => { root.toggle(item.id); } }
+        }
+
+        Text {
+            x: 18px;
+            y: parent.height - 32px;
+            width: parent.width - 36px;
+            height: 20px;
+            text: root.footer-text;
+            color: Palette.muted;
+            font-size: 10.8px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Add-download sheet (920 x 772) — the Penpot "Sheet / New Download" board,
+// wired only to real engine capabilities.
+// ---------------------------------------------------------------------------
+
+component AddSheet {
+    in-out property <string> url;
+    in-out property <string> file-name;
+    in-out property <int> priority: 1;
+    in-out property <bool> add-queue: true;
+    in-out property <bool> reveal: true;
+    in property <string> dir-short;
+    in property <string> reveal-sub;
+    in property <bool> auto-name: true;
+    in property <bool> valid: false;
+    in property <bool> https: true;
+    in property <string> detected-ext: "文件";
+    in property <string> detected-category: "other";
+    in property <string> detected-category-label: "文件";
+    in property <string> detected-host: "";
+    in property <string> detected-name: "";
+    in property <string> ready-line: "";
+    in property <string> size-note: "";
+    in property <string> error-text: "";
+    in property <int> lanes: 8;
+
+    callback close();
+    callback submit();
+    callback url-edited(string);
+    callback name-edited(string);
+    callback use-auto-name();
+    callback pick-dir();
+
+    width: 740px;
+    height: 620px;
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 22px;
+        background: Palette.surface;
+        drop-shadow-blur: 56px;
+        drop-shadow-offset-y: 24px;
+        drop-shadow-color: rgba(7, 18, 36, 0.30);
+    }
+
+    // ---- Header -------------------------------------------------------------
+    BrandMark { x: 18px; y: 16px; size: 24px; }
+    Text { x: 48px; y: 12px; height: 20px; text: "新建下载"; color: Palette.ink; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+    Text { x: 48px; y: 32px; height: 14px; text: "粘贴链接 — SwiftLoad 将用分段连接下载。"; color: Palette.muted; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+    RoundIconButton {
+        x: parent.width - 18px - 26px;
+        y: 16px;
+        size: 26px;
+        icon-size: 11px;
+        kind: "x";
+        tint: Palette.glyph;
+        fill: Palette.chip;
+        fill-hover: Palette.fill-hover;
+        clicked => { root.close(); }
+    }
+    Rectangle { x: 0; y: 56px; width: parent.width; height: 1px; background: Palette.divider; }
+
+    // ---- URL field ----------------------------------------------------------
+    Rectangle {
+        x: 18px;
+        y: 68px;
+        width: parent.width - 36px;
+        height: 44px;
+        border-radius: 11px;
+        background: Palette.field;
+        border-width: url-input.has-focus ? 2px : 1px;
+        border-color: url-input.has-focus ? Palette.blue-bright : (root.valid ? Palette.blue-border : Palette.border-strong);
+
+        Glyph { x: 12px; y: 14px; kind: "link"; tint: Palette.blue; size: 15px; weight: 1.9; }
+        url-input := TextInput {
+            x: 34px;
+            y: 6px;
+            width: parent.width - 34px - 110px;
+            height: 32px;
+            single-line: true;
+            font-size: 12.5px;
+            color: Palette.ink;
+            vertical-alignment: center;
+            text <=> root.url;
+            edited => { root.url-edited(self.text); }
+            accepted => { root.submit(); }
+            key-pressed(event) => {
+                if (event.text == "\u{1b}") {
+                    root.close();
+                    return EventResult.accept;
+                }
+                return EventResult.reject;
+            }
+        }
+        if root.url == "" : Text {
+            x: 34px;
+            y: 6px;
+            height: 32px;
+            text: "粘贴链接或直链文件地址";
+            color: Palette.faint;
+            font-size: 12.5px;
+            vertical-alignment: center;
+        }
+        if root.valid : Rectangle {
+            x: parent.width - 10px - self.width;
+            y: 12px;
+            width: detected-row.preferred-width + 16px;
+            height: 20px;
+            border-radius: 10px;
+            background: Palette.green-soft;
+            detected-row := HorizontalLayout {
+                alignment: center;
+                spacing: 3px;
+                padding-left: 8px;
+                padding-right: 8px;
+                Glyph { kind: "check"; tint: Palette.green-ink; size: 10px; weight: 2.6; }
+                Text { text: "已识别链接"; color: Palette.green-ink; font-size: 9.5px; font-weight: 600; vertical-alignment: center; }
+            }
+        }
+    }
+    Text { x: 20px; y: 120px; height: 14px; text: root.valid ? root.detected-host : "直链文件 · 服务器支持范围请求时可续传"; color: Palette.muted; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+    Text {
+        x: parent.width - 20px - 240px;
+        y: 120px;
+        width: 240px;
+        height: 14px;
+        text: "分段下载 · 最多 " + root.lanes + " 路连接";
+        color: Palette.muted;
+        font-size: 10px;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+
+    // ---- Left column: selected file, file name, how it downloads ------------
+    Text { x: 20px; y: 150px; text: "所选文件"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Rectangle {
+        x: 18px;
+        y: 166px;
+        width: 340px;
+        height: 84px;
+        border-radius: 13px;
+        background: Palette.field;
+        border-width: 1px;
+        border-color: Palette.border;
+
+        Thumb { x: 12px; y: 22px; size: 40px; category: root.detected-category; radius-pct: 25; }
+        Text {
+            x: 60px;
+            y: 14px;
+            width: parent.width - 60px - 100px;
+            height: 18px;
+            text: root.file-name != "" ? root.file-name
+                : (root.detected-name != "" ? root.detected-name : "等待链接");
+            color: root.file-name != "" ? Palette.ink : Palette.faint;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            x: 60px;
+            y: 33px;
+            width: parent.width - 60px - 100px;
+            height: 14px;
+            text: root.valid ? root.detected-ext + " · 来自 " + root.detected-host : "文件名与类型会根据链接自动识别";
+            color: Palette.muted;
+            font-size: 10px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            x: 60px;
+            y: 52px;
+            height: 18px;
+            width: parent.width - 60px - 100px;
+            spacing: 4px;
+            if root.valid : Pill { label: root.detected-ext; bg: Palette.chip; fg: Palette.slate-mid; }
+            if root.valid : Pill { label: root.detected-category-label; bg: Palette.teal-soft; fg: Palette.teal-ink; }
+            if root.valid && root.https : Pill { label: "HTTPS"; bg: Palette.green-soft; fg: Palette.green-ink; }
+            if root.valid && !root.https : Pill { label: "HTTP"; bg: Palette.amber-soft; fg: Palette.amber; }
+        }
+        Text {
+            x: parent.width - 14px - 90px;
+            y: 24px;
+            width: 90px;
+            height: 36px;
+            text: root.valid ? root.size-note : "";
+            color: Palette.muted;
+            font-size: 9.5px;
+            font-weight: 500;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    Text { x: 20px; y: 264px; text: "文件名"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Rectangle {
+        x: 18px;
+        y: 280px;
+        width: 340px;
+        height: 40px;
+        border-radius: 10px;
+        background: Palette.surface;
+        border-width: name-input.has-focus ? 2px : 1px;
+        border-color: name-input.has-focus ? Palette.blue-bright : Palette.border-strong;
+
+        Glyph { x: 12px; y: 12px; kind: "file"; tint: Palette.muted; size: 14px; weight: 1.7; }
+        name-input := TextInput {
+            x: 32px;
+            y: 4px;
+            width: parent.width - 32px - 50px;
+            height: 32px;
+            single-line: true;
+            font-size: 11.5px;
+            color: Palette.ink;
+            vertical-alignment: center;
+            text <=> root.file-name;
+            edited => { root.name-edited(self.text); }
+            accepted => { root.submit(); }
+        }
+        if root.file-name == "" : Text {
+            x: 32px;
+            y: 4px;
+            height: 32px;
+            text: "filename.ext — 自动填写";
+            color: Palette.faint;
+            font-size: 11.5px;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            x: parent.width - 8px - 38px;
+            y: 9px;
+            width: 38px;
+            height: 22px;
+            border-radius: 11px;
+            background: auto-ta.has-hover ? Palette.blue-hover : (root.auto-name ? Palette.blue-soft : Palette.chip);
+            Text { width: 100%; height: 100%; text: "自动"; color: root.auto-name ? Palette.blue : Palette.muted; font-size: 9.5px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+            auto-ta := TouchArea { clicked => { root.use-auto-name(); } }
+        }
+    }
+    Text { x: 20px; y: 328px; width: 340px; text: root.auto-name ? "开始下载时自动使用服务器文件名；在此输入可覆盖。" : "自定义名称 · 点「自动」恢复服务器文件名。"; color: Palette.muted; font-size: 9.8px; font-weight: 500; }
+
+    Text { x: 20px; y: 356px; text: "下载方式"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Rectangle {
+        x: 18px;
+        y: 372px;
+        width: 340px;
+        height: 90px;
+        border-radius: 13px;
+        background: Palette.field;
+        border-width: 1px;
+        border-color: Palette.border;
+
+        Glyph { x: 14px; y: 16px; kind: "bolt"; tint: Palette.blue; size: 12px; weight: 2; }
+        Text { x: 32px; y: 14px; height: 16px; text: root.lanes + " 路并行连接 · 可在设置中修改"; color: Palette.slate; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+        Glyph { x: 14px; y: 42px; kind: "refresh"; tint: Palette.blue; size: 12px; weight: 1.9; }
+        Text { x: 32px; y: 40px; height: 16px; text: "服务器支持字节范围时断点续传"; color: Palette.slate; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+        Glyph { x: 14px; y: 68px; kind: "shield"; tint: Palette.blue; size: 12px; weight: 1.9; }
+        Text { x: 32px; y: 66px; height: 16px; text: "不会覆盖已有文件 — 自动改用唯一名称"; color: Palette.slate; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+        Rectangle { x: 32px; y: 30px; width: parent.width - 46px; height: 1px; background: Palette.divider; }
+        Rectangle { x: 32px; y: 56px; width: parent.width - 46px; height: 1px; background: Palette.divider; }
+    }
+
+    // ---- Right column: destination, options, priority, ready card -----------
+    Text { x: 380px; y: 150px; text: "保存到"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Rectangle {
+        x: 378px;
+        y: 166px;
+        width: 340px;
+        height: 40px;
+        border-radius: 10px;
+        background: dir-ta.has-hover ? Palette.blue-soft : Palette.field;
+        border-width: 1px;
+        border-color: Palette.border;
+        Glyph { x: 11px; y: 12px; kind: "folder"; tint: Palette.blue; size: 14px; weight: 1.8; }
+        Text { x: 30px; y: 0; width: parent.width - 30px - 56px; height: 100%; text: root.dir-short; color: Palette.ink; font-size: 11px; font-weight: 500; vertical-alignment: center; overflow: elide; }
+        Text { x: parent.width - 52px; y: 0; width: 42px; height: 100%; text: "更改"; color: Palette.blue; font-size: 10px; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+        dir-ta := TouchArea { clicked => { root.pick-dir(); } }
+    }
+
+    Text { x: 380px; y: 220px; text: "选项"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Text { x: 380px; y: 238px; height: 16px; text: "加入队列"; color: Palette.ink; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+    Text { x: 380px; y: 255px; height: 13px; text: root.add-queue ? "等当前下载结束后开始" : "以暂停加入 — 准备好后手动继续"; color: Palette.muted; font-size: 9.5px; font-weight: 500; vertical-alignment: center; }
+    Toggle { x: 680px; y: 240px; on: root.add-queue; toggled(v) => { root.add-queue = v; } }
+
+    Text { x: 380px; y: 278px; height: 16px; text: "完成后打开所在文件夹"; color: Palette.ink; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+    Text { x: 380px; y: 295px; height: 13px; text: root.reveal-sub; color: Palette.muted; font-size: 9.5px; font-weight: 500; vertical-alignment: center; }
+    Toggle { x: 680px; y: 280px; on: root.reveal; toggled(v) => { root.reveal = v; } }
+
+    Text { x: 380px; y: 322px; height: 24px; text: "优先级"; color: Palette.ink; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+    Rectangle {
+        x: 490px;
+        y: 321px;
+        width: 130px;
+        height: 26px;
+        border-radius: 8px;
+        background: Palette.chip;
+        Rectangle {
+            x: 2px + root.priority * 42px;
+            y: 2px;
+            width: 42px;
+            height: 22px;
+            border-radius: 7px;
+            background: Palette.surface;
+            border-width: 1px;
+            border-color: Palette.border;
+        }
+        Text { x: 2px; y: 2px; width: 42px; height: 22px; text: "低"; color: root.priority == 0 ? Palette.blue : Palette.soft; font-size: 9.5px; font-weight: root.priority == 0 ? 600 : 500; horizontal-alignment: center; vertical-alignment: center; }
+        Text { x: 44px; y: 2px; width: 42px; height: 22px; text: "中"; color: root.priority == 1 ? Palette.blue : Palette.soft; font-size: 9.5px; font-weight: root.priority == 1 ? 600 : 500; horizontal-alignment: center; vertical-alignment: center; }
+        Text { x: 86px; y: 2px; width: 42px; height: 22px; text: "高"; color: root.priority == 2 ? Palette.blue : Palette.soft; font-size: 9.5px; font-weight: root.priority == 2 ? 600 : 500; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { x: 2px; y: 0; width: 42px; height: 100%; clicked => { root.priority = 0; } }
+        TouchArea { x: 44px; y: 0; width: 42px; height: 100%; clicked => { root.priority = 1; } }
+        TouchArea { x: 86px; y: 0; width: 42px; height: 100%; clicked => { root.priority = 2; } }
+    }
+
+    Rectangle {
+        x: 378px;
+        y: 370px;
+        width: 340px;
+        height: 60px;
+        border-radius: 12px;
+        background: Palette.ready-card;
+        border-width: 1px;
+        border-color: Palette.blue-border;
+        Rectangle {
+            x: 12px;
+            y: 12px;
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            background: Palette.frost;
+            Glyph { kind: "zap"; tint: Palette.blue; size: 12px; weight: 2; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+        }
+        Text { x: 44px; y: 10px; height: 16px; text: root.valid ? "可以开始下载" : "随时可以开始"; color: Palette.nav-ink; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+        Text { x: 44px; y: 28px; width: parent.width - 44px - 10px; height: 22px; text: root.ready-line; color: Palette.slate-mid; font-size: 9.8px; font-weight: 500; vertical-alignment: center; overflow: elide; }
+    }
+
+    if root.error-text != "" : Text {
+        x: 378px;
+        y: 440px;
+        width: 340px;
+        text: root.error-text;
+        color: Palette.red;
+        font-size: 10px;
+        font-weight: 500;
+        wrap: word-wrap;
+    }
+
+    // ---- Footer -------------------------------------------------------------
+    Rectangle { x: 0; y: 556px; width: parent.width; height: 1px; background: Palette.divider; }
+    Text { x: 18px; y: 574px; height: 32px; text: "按 Return 开始 · Esc 取消"; color: Palette.muted; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+    SecondaryButton { x: parent.width - 18px - 130px - 10px - 80px; y: 574px; width: 80px; height: 32px; label: "取消"; clicked => { root.close(); } }
+    PrimaryButton { x: parent.width - 18px - 130px; y: 574px; width: 130px; height: 32px; label: "开始下载"; icon: "download"; clicked => { root.submit(); } }
+}
+
+// ---------------------------------------------------------------------------
+// Settings dialog (restyled consistently with the add sheet, same real fields)
+// ---------------------------------------------------------------------------
+
+component Stepper {
+    in-out property <int> value: 1;
+    in property <int> min-value: 1;
+    in property <int> max-value: 10;
+    callback stepped(int);
+    height: 38px;
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 10px;
+        background: Palette.field;
+        border-width: 1px;
+        border-color: Palette.border;
+    }
+    Rectangle {
+        x: 5px;
+        y: 5px;
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        background: minus-ta.has-hover ? Palette.fill-hover : Palette.surface;
+        border-width: 1px;
+        border-color: Palette.border;
+        Text { width: 100%; height: 100%; text: "−"; color: root.value > root.min-value ? Palette.slate : Palette.disabled; font-size: 15px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+        minus-ta := TouchArea { clicked => { if (root.value > root.min-value) { root.value = root.value - 1; root.stepped(root.value); } } }
+    }
+    Rectangle {
+        x: parent.width - 5px - 28px;
+        y: 5px;
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        background: plus-ta.has-hover ? Palette.fill-hover : Palette.surface;
+        border-width: 1px;
+        border-color: Palette.border;
+        Text { width: 100%; height: 100%; text: "+"; color: root.value < root.max-value ? Palette.slate : Palette.disabled; font-size: 13px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+        plus-ta := TouchArea { clicked => { if (root.value < root.max-value) { root.value = root.value + 1; root.stepped(root.value); } } }
+    }
+    Text { x: 36px; y: 0; width: parent.width - 72px; height: 100%; text: root.value + ""; color: Palette.ink; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+component SettingsDialog {
+    in-out property <string> dir;
+    in-out property <string> speed-limit;
+    in-out property <int> connections: 8;
+    in-out property <int> max-concurrent: 3;
+    in-out property <bool> auto-resume: false;
+    in-out property <string> theme: "light";
+    in property <string> auto-resume-sub;
+    in property <string> reveal-sub;
+    in property <string> error-text;
+    callback close();
+    callback save();
+    callback pick-dir();
+    callback conn-changed(int);
+    callback max-changed(int);
+
+    width: 520px;
+    height: 648px;
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 22px;
+        background: Palette.surface;
+        drop-shadow-blur: 56px;
+        drop-shadow-offset-y: 24px;
+        drop-shadow-color: rgba(7, 18, 36, 0.30);
+    }
+
+    BrandMark { x: 18px; y: 16px; size: 24px; }
+    Text { x: 48px; y: 12px; height: 20px; text: "设置"; color: Palette.ink; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+    Text { x: 48px; y: 32px; height: 14px; text: "下载、速度与启动项"; color: Palette.muted; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+    RoundIconButton { x: parent.width - 18px - 26px; y: 16px; size: 26px; icon-size: 11px; kind: "x"; tint: Palette.glyph; fill: Palette.chip; fill-hover: Palette.fill-hover; clicked => { root.close(); } }
+    Rectangle { x: 0; y: 56px; width: parent.width; height: 1px; background: Palette.divider; }
+
+    // Download folder
+    Text { x: 20px; y: 70px; text: "下载文件夹"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Rectangle {
+        x: 18px;
+        y: 86px;
+        width: parent.width - 36px;
+        height: 40px;
+        border-radius: 10px;
+        background: Palette.surface;
+        border-width: dir-input.has-focus ? 2px : 1px;
+        border-color: dir-input.has-focus ? Palette.blue-bright : Palette.border-strong;
+        Glyph { x: 12px; y: 12px; kind: "folder"; tint: Palette.blue; size: 14px; weight: 1.8; }
+        dir-input := TextInput {
+            x: 32px;
+            y: 4px;
+            width: parent.width - 32px - 72px;
+            height: 32px;
+            single-line: true;
+            font-size: 11px;
+            color: Palette.ink;
+            vertical-alignment: center;
+            text <=> root.dir;
+        }
+        Rectangle {
+            x: parent.width - 60px;
+            y: 7px;
+            width: 52px;
+            height: 26px;
+            border-radius: 7px;
+            background: browse-ta.has-hover ? Palette.blue-soft : transparent;
+            Text { width: 100%; height: 100%; text: "浏览…"; color: Palette.blue; font-size: 10px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+            browse-ta := TouchArea { clicked => { root.pick-dir(); } }
+        }
+    }
+    Text { x: 20px; y: 132px; text: "新下载默认保存到此文件夹,除非在新建下载面板中另选。"; color: Palette.muted; font-size: 9.8px; font-weight: 500; }
+
+    // Connections & concurrency
+    Text { x: 20px; y: 162px; text: "每个下载的连接数"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Text { x: 260px; y: 162px; text: "最大并发下载数"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Stepper { x: 18px; y: 178px; width: 228px; value <=> root.connections; min-value: 1; max-value: 16; stepped(v) => { root.conn-changed(v); } }
+    Stepper { x: 258px; y: 178px; width: 228px; value <=> root.max-concurrent; min-value: 1; max-value: 10; stepped(v) => { root.max-changed(v); } }
+    Text { x: 20px; y: 228px; text: "每个文件的并行连接数（1–16）。"; color: Palette.muted; font-size: 9.5px; font-weight: 500; }
+    Text { x: 260px; y: 228px; text: "同时运行的下载数（1–10）。"; color: Palette.muted; font-size: 9.5px; font-weight: 500; }
+
+    // Speed limit
+    Text { x: 20px; y: 260px; text: "速度限制"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Rectangle {
+        x: 18px;
+        y: 276px;
+        width: parent.width - 36px;
+        height: 40px;
+        border-radius: 10px;
+        background: Palette.surface;
+        border-width: limit-input.has-focus ? 2px : 1px;
+        border-color: limit-input.has-focus ? Palette.blue-bright : Palette.border-strong;
+        Glyph { x: 12px; y: 12px; kind: "bolt"; tint: Palette.blue; size: 14px; weight: 1.9; }
+        limit-input := TextInput {
+            x: 32px;
+            y: 4px;
+            width: parent.width - 32px - 140px;
+            height: 32px;
+            single-line: true;
+            font-size: 11.5px;
+            color: Palette.ink;
+            vertical-alignment: center;
+            text <=> root.speed-limit;
+        }
+        Text { x: parent.width - 134px; y: 0; width: 120px; height: 100%; text: "KB/s · 0 = 不限速"; color: Palette.muted; font-size: 10px; font-weight: 500; horizontal-alignment: right; vertical-alignment: center; }
+    }
+    Text { x: 20px; y: 324px; text: "应用于所有进行中的下载；输入整数 KB/s，0 表示不限速。"; color: Palette.muted; font-size: 9.8px; font-weight: 500; }
+
+    // Appearance
+    Text { x: 20px; y: 354px; text: "外观"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    ThemeChoice { x: 18px; y: 370px; mode <=> root.theme; }
+    Text { x: 20px; y: 414px; text: "立即生效,并随设置一起保存。"; color: Palette.muted; font-size: 9.8px; font-weight: 500; }
+
+    // Startup
+    Text { x: 20px; y: 442px; text: "启动"; color: Palette.muted; font-size: 9.5px; font-weight: 600; letter-spacing: 0.7px; }
+    Rectangle {
+        x: 18px;
+        y: 458px;
+        width: parent.width - 36px;
+        height: 52px;
+        border-radius: 12px;
+        background: Palette.field;
+        border-width: 1px;
+        border-color: Palette.border;
+        Text { x: 14px; y: 10px; height: 16px; text: "启动时自动继续未完成的下载"; color: Palette.ink; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+        Text { x: 14px; y: 28px; height: 13px; text: root.auto-resume-sub; color: Palette.muted; font-size: 9.8px; font-weight: 500; vertical-alignment: center; }
+        Toggle { x: parent.width - 14px - 32px; y: 17px; on: root.auto-resume; toggled(v) => { root.auto-resume = v; } }
+    }
+
+    if root.error-text != "" : Text {
+        x: 18px;
+        y: 522px;
+        width: parent.width - 36px;
+        text: root.error-text;
+        color: Palette.red;
+        font-size: 10px;
+        font-weight: 500;
+        wrap: word-wrap;
+    }
+    Rectangle { x: 0; y: 588px; width: parent.width; height: 1px; background: Palette.divider; }
+    SecondaryButton { x: parent.width - 18px - 110px - 10px - 80px; y: 604px; width: 80px; height: 32px; label: "取消"; clicked => { root.close(); } }
+    PrimaryButton { x: parent.width - 18px - 110px; y: 604px; width: 110px; height: 32px; label: "保存设置"; clicked => { root.save(); } }
+}
+
+component MenuItem {
+    in property <string> label;
+    in property <string> icon;
+    in property <string> shortcut: "";
+    in property <bool> danger: false;
+    callback clicked();
+    height: 28px;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 7px;
+        background: ta.has-hover ? Palette.row-hover : transparent;
+        Glyph { x: 8px; y: 7px; kind: root.icon; tint: root.danger ? Palette.red : Palette.soft; size: 14px; weight: 1.8; }
+        Text { x: 28px; y: 0; height: 100%; text: root.label; color: root.danger ? Palette.red : Palette.ink; font-size: 11px; font-weight: 500; vertical-alignment: center; }
+        if root.shortcut != "" : Text { x: parent.width - 48px; width: 40px; y: 0; height: 100%; text: root.shortcut; color: Palette.muted; font-size: 10px; font-weight: 500; horizontal-alignment: right; vertical-alignment: center; }
+        ta := TouchArea { clicked => { root.clicked(); } }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Main window
+// ---------------------------------------------------------------------------
+
+export component SwiftloadUi inherits Window {
+    title: "SwiftLoad";
+    // Resizable window: these are the startup size and the floor the
+    // three-column layout adapts down to; any size above works.
+    preferred-width: 1060px;
+    preferred-height: 680px;
+    min-width: 920px;
+    min-height: 580px;
+    background: Palette.window;
+    default-font-size: 13px;
+
+    // ---- Theme ----------------------------------------------------------------
+    // Rust writes the persisted theme here before the event loop starts, so the
+    // change handler below applies it to the palette before the first frame.
+    // The Settings dialog edits the same property; `theme-changed` persists it.
+    in-out property <string> theme-mode: "light";
+    callback theme-changed(string);
+    changed theme-mode => {
+        Palette.mode = theme-mode;
+        theme-changed(theme-mode);
+    }
+
+    // ---- Models from Rust ---------------------------------------------------
+    in property <[DownloadInfo]> active-items;
+    in property <[DownloadInfo]> queued-items;
+    in property <[DownloadInfo]> done-items;
+    in property <[DownloadInfo]> mini-others;
+    in property <DownloadInfo> mini-primary;
+    in property <bool> mini-empty: true;
+    in property <[GrabbedLink]> grabbed-links;
+
+    // ---- Shell --------------------------------------------------------------
+    in-out property <string> view: "all";
+    in property <string> view-title: "全部下载";
+    in property <string> active-pill: "";
+    in property <bool> active-pill-on: true;
+    in property <string> search-key: "⌘F";
+    in-out property <string> search-text: "";
+    in property <string> selected-id: "";
+    in property <SelectedInfo> selected;
+    in property <string> footer-left: "";
+    in property <string> footer-right: "";
+    in property <string> settings-shortcut: "⌘,";
+    in property <string> reveal-sub: "在访达中显示已保存的文件";
+    in property <string> mini-footer: "";
+    in property <string> empty-title: "还没有下载任务";
+    in property <string> empty-body: "粘贴链接或点击「新建下载」开始。";
+    in property <bool> show-empty-new: true;
+    in property <string> summary-active: "";
+    in property <string> summary-queued: "";
+    in property <string> summary-done: "";
+    in property <int> count-all;
+    in property <int> count-active;
+    in property <int> count-completed;
+    in property <int> count-video;
+    in property <int> count-audio;
+    in property <int> count-archive;
+    in property <int> count-doc;
+    in property <int> count-queued;
+    in property <string> storage-free;
+    in property <string> storage-of;
+    in property <string> storage-used;
+    in property <float> storage-frac;
+
+    // ---- Add-download sheet -------------------------------------------------
+    in-out property <bool> add-open: false;
+    in-out property <string> new-url: "";
+    in-out property <string> new-name: "";
+    in-out property <string> new-dir-short: "";
+    in-out property <int> new-priority: 1;
+    in-out property <bool> new-queue: true;
+    in-out property <bool> new-reveal: true;
+    in property <bool> new-auto: true;
+    in property <bool> new-valid: false;
+    in property <bool> new-https: true;
+    in property <string> new-ext: "文件";
+    in property <string> new-category: "other";
+    in property <string> new-category-label: "文件";
+    in property <string> new-host: "";
+    in property <string> new-detected-name: "";
+    in property <string> new-ready: "";
+    in property <string> new-size-note: "";
+    in property <string> add-error: "";
+    in property <int> lanes: 8;
+
+    // ---- Settings dialog ----------------------------------------------------
+    in-out property <bool> settings-open: false;
+    in-out property <string> settings-dir: "";
+    in-out property <string> settings-speed-limit: "";
+    in-out property <int> settings-connections: 8;
+    in-out property <int> settings-max-concurrent: 3;
+    in-out property <bool> settings-auto-resume: false;
+    in property <string> settings-auto-resume-sub: "";
+    in property <string> settings-error: "";
+
+    // ---- Link Grabber -------------------------------------------------------
+    in-out property <string> grabber-text: "";
+    in property <string> grabber-error: "";
+    in property <int> grabber-checked: 0;
+
+    // ---- Local UI state -----------------------------------------------------
+    in-out property <bool> menu-open: false;
+
+    // ---- Right-click context menu -------------------------------------------
+    in-out property <bool> ctx-open: false;
+    in property <string> ctx-id;
+    in property <string> ctx-status;
+    in property <length> ctx-x;
+    in property <length> ctx-y;
+    property <length> ctx-height: root.ctx-status == "completed" ? 196px : 134px;
+
+    // ---- Callbacks ----------------------------------------------------------
+    callback set-view(string);
+    callback select-item(string);
+    callback toggle-pause(string);
+    callback remove-item(string);
+    callback open-folder(string);
+    callback context-menu(string, length, length);
+    callback open-file(string);
+    callback copy-link(string);
+    callback redownload(string);
+    callback inspector-action(string);
+    callback toggle-reveal(string);
+    callback change-dest(string);
+    callback filter-changed(string);
+    callback open-add();
+    callback close-add();
+    callback submit-add();
+    callback add-url-edited(string);
+    callback add-name-edited(string);
+    callback add-use-auto();
+    callback pick-add-dir();
+    callback open-settings();
+    callback close-settings();
+    callback save-settings();
+    callback pick-settings-dir();
+    callback pause-all();
+    callback resume-all();
+    callback clear-completed();
+    callback grab-find();
+    callback grab-clear();
+    callback grab-toggle(int);
+    callback grab-download();
+
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == "\u{1b}") {
+                if (root.ctx-open) { root.ctx-open = false; return EventResult.accept; }
+                if (root.add-open) { root.close-add(); return EventResult.accept; }
+                if (root.settings-open) { root.close-settings(); return EventResult.accept; }
+                if (root.menu-open) { root.menu-open = false; return EventResult.accept; }
+            }
+            return EventResult.reject;
+        }
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Palette.window;
+
+            // ================= Three-pane workspace ===========================
+            if root.view != "mini" : Rectangle {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: 100%;
+                background: Palette.window;
+
+                Sidebar {
+                    x: 0;
+                    y: 0;
+                    width: 188px;
+                    height: parent.height;
+                    view: root.view;
+                    count-all: root.count-all;
+                    count-active: root.count-active;
+                    count-completed: root.count-completed;
+                    count-video: root.count-video;
+                    count-audio: root.count-audio;
+                    count-archive: root.count-archive;
+                    count-doc: root.count-doc;
+                    count-queued: root.count-queued;
+                    storage-free: root.storage-free;
+                    storage-of: root.storage-of;
+                    storage-used: root.storage-used;
+                    storage-frac: root.storage-frac;
+                    settings-shortcut: root.settings-shortcut;
+                    set-view(v) => { root.set-view(v); }
+                    open-settings => { root.open-settings(); }
+                }
+
+                Rectangle {
+                    x: 188px;
+                    y: 0;
+                    width: parent.width - 188px - 260px;
+                    height: parent.height;
+                    background: Palette.window;
+
+                    Toolbar {
+                        x: 0;
+                        y: 0;
+                        width: parent.width;
+                        view-title: root.view-title;
+                        active-pill: root.active-pill;
+                        active-pill-on: root.active-pill-on;
+                        search-key: root.search-key;
+                        search-text <=> root.search-text;
+                        filter-changed(t) => { root.filter-changed(t); }
+                        open-add => { root.open-add(); }
+                        open-menu => { root.menu-open = !root.menu-open; }
+                    }
+
+                    // Download list
+                    if root.view != "queues" && root.view != "grabber" : Rectangle {
+                        x: 0;
+                        y: 52px;
+                        width: parent.width;
+                        height: parent.height - 52px - 26px;
+                        background: Palette.window;
+                        DownloadList {
+                            width: 100%;
+                            height: 100%;
+                            active-items: root.active-items;
+                            queued-items: root.queued-items;
+                            done-items: root.done-items;
+                            summary-active: root.summary-active;
+                            summary-queued: root.summary-queued;
+                            summary-done: root.summary-done;
+                            empty-title: root.empty-title;
+                            empty-body: root.empty-body;
+                            show-empty-new: root.show-empty-new;
+                            selected-id: root.selected-id;
+                            select(id) => { root.select-item(id); }
+                            toggle(id) => { root.toggle-pause(id); }
+                            remove(id) => { root.remove-item(id); }
+                            open-folder(id) => { root.open-folder(id); }
+                            context-menu(id, x, y) => { root.context-menu(id, x, y); }
+                            new-download => { root.open-add(); }
+                        }
+                    }
+
+                    // Queues & Schedule
+                    if root.view == "queues" : Rectangle {
+                        x: 0;
+                        y: 52px;
+                        width: parent.width;
+                        height: parent.height - 52px;
+                        background: Palette.window;
+                        QueuesView {
+                            width: 100%;
+                            height: 100%;
+                            active-items: root.active-items;
+                            queued-items: root.queued-items;
+                            summary-active: root.summary-active;
+                            summary-queued: root.summary-queued;
+                            selected-id: root.selected-id;
+                            select(id) => { root.select-item(id); }
+                            toggle(id) => { root.toggle-pause(id); }
+                            remove(id) => { root.remove-item(id); }
+                            context-menu(id, x, y) => { root.context-menu(id, x, y); }
+                            open-settings => { root.open-settings(); }
+                        }
+                    }
+
+                    // Link Grabber
+                    if root.view == "grabber" : Rectangle {
+                        x: 0;
+                        y: 52px;
+                        width: parent.width;
+                        height: parent.height - 52px;
+                        background: Palette.window;
+                        GrabberView {
+                            width: 100%;
+                            height: 100%;
+                            links: root.grabbed-links;
+                            checked-count: root.grabber-checked;
+                            error-text: root.grabber-error;
+                            input-text <=> root.grabber-text;
+                            find-links => { root.grab-find(); }
+                            clear-links => { root.grab-clear(); }
+                            toggle-link(i) => { root.grab-toggle(i); }
+                            download-selected => { root.grab-download(); }
+                        }
+                    }
+
+                    // Footer strip (download list only)
+                    if root.view != "queues" && root.view != "grabber" : Rectangle {
+                        x: 18px;
+                        y: parent.height - 24px;
+                        width: parent.width - 36px;
+                        height: 20px;
+                        background: transparent;
+                        Glyph { x: 0; y: 3px; kind: "shield"; tint: Palette.green; size: 12px; weight: 1.9; }
+                        Text { x: 16px; y: 0; width: parent.width - 240px; height: 20px; text: root.footer-left; color: Palette.muted; font-size: 9.8px; font-weight: 500; vertical-alignment: center; overflow: elide; }
+                        Text { x: parent.width - 220px; y: 0; width: 220px; height: 20px; text: root.footer-right; color: Palette.muted; font-size: 9.8px; font-weight: 500; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+                    }
+                }
+
+                Inspector {
+                    x: parent.width - 260px;
+                    y: 0;
+                    width: 260px;
+                    height: parent.height;
+                    selected: root.selected;
+                    inspector-action(id) => { root.inspector-action(id); }
+                    toggle-reveal(id) => { root.toggle-reveal(id); }
+                    change-dest(id) => { root.change-dest(id); }
+                }
+            }
+
+            // ================= Mini Mode =====================================
+            if root.view == "mini" : MiniView {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: 100%;
+                empty: root.mini-empty;
+                primary: root.mini-primary;
+                others: root.mini-others;
+                active-pill: root.active-pill;
+                active-pill-on: root.active-pill-on;
+                footer-text: root.mini-footer;
+                toggle(id) => { root.toggle-pause(id); }
+                expand => { root.set-view("all"); }
+                open-add => { root.open-add(); }
+            }
+
+            // ================= More menu =====================================
+            if root.menu-open : Rectangle {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: 100%;
+                background: transparent;
+                TouchArea { clicked => { root.menu-open = false; } }
+                Rectangle {
+                    x: parent.width - 200px;
+                    y: 44px;
+                    width: 180px;
+                    height: 180px;
+                    border-radius: 12px;
+                    background: Palette.surface;
+                    border-width: 1px;
+                    border-color: Palette.border;
+                    drop-shadow-blur: 28px;
+                    drop-shadow-offset-y: 10px;
+                    drop-shadow-color: rgba(7, 18, 36, 0.16);
+                    VerticalLayout {
+                        x: 6px;
+                        y: 6px;
+                        width: parent.width - 12px;
+                        spacing: 2px;
+                        MenuItem { label: "新建下载"; icon: "plus"; clicked => { root.menu-open = false; root.open-add(); } }
+                        Rectangle { height: 1px; background: Palette.divider; }
+                        MenuItem { label: "全部暂停"; icon: "pause"; clicked => { root.menu-open = false; root.pause-all(); } }
+                        MenuItem { label: "全部继续"; icon: "play"; clicked => { root.menu-open = false; root.resume-all(); } }
+                        MenuItem { label: "清除已完成"; icon: "trash"; clicked => { root.menu-open = false; root.clear-completed(); } }
+                        Rectangle { height: 1px; background: Palette.divider; }
+                        MenuItem { label: "设置"; icon: "sliders"; shortcut: root.settings-shortcut; clicked => { root.menu-open = false; root.open-settings(); } }
+                    }
+                }
+            }
+
+            // ================= Add-download sheet ============================
+            if root.add-open : Rectangle {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(7, 18, 36, 0.34);
+                TouchArea { clicked => { root.close-add(); } }
+                AddSheet {
+                    x: (parent.width - 740px) / 2;
+                    y: max(8px, (parent.height - 620px) / 2);
+                    url <=> root.new-url;
+                    file-name <=> root.new-name;
+                    priority <=> root.new-priority;
+                    add-queue <=> root.new-queue;
+                    reveal <=> root.new-reveal;
+                    dir-short: root.new-dir-short;
+                    reveal-sub: root.reveal-sub;
+                    auto-name: root.new-auto;
+                    valid: root.new-valid;
+                    https: root.new-https;
+                    detected-ext: root.new-ext;
+                    detected-category: root.new-category;
+                    detected-category-label: root.new-category-label;
+                    detected-host: root.new-host;
+                    detected-name: root.new-detected-name;
+                    ready-line: root.new-ready;
+                    size-note: root.new-size-note;
+                    error-text: root.add-error;
+                    lanes: root.lanes;
+                    close => { root.close-add(); }
+                    submit => { root.submit-add(); }
+                    url-edited(t) => { root.add-url-edited(t); }
+                    name-edited(t) => { root.add-name-edited(t); }
+                    use-auto-name => { root.add-use-auto(); }
+                    pick-dir => { root.pick-add-dir(); }
+                }
+            }
+
+            // ================= Settings dialog ===============================
+            if root.settings-open : Rectangle {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(7, 18, 36, 0.34);
+                TouchArea { clicked => { root.close-settings(); } }
+                SettingsDialog {
+                    x: (parent.width - 520px) / 2;
+                    y: max(8px, (parent.height - 648px) / 2);
+                    dir <=> root.settings-dir;
+                    speed-limit <=> root.settings-speed-limit;
+                    connections <=> root.settings-connections;
+                    max-concurrent <=> root.settings-max-concurrent;
+                    auto-resume <=> root.settings-auto-resume;
+                    theme <=> root.theme-mode;
+                    auto-resume-sub: root.settings-auto-resume-sub;
+                    reveal-sub: root.reveal-sub;
+                    error-text: root.settings-error;
+                    close => { root.close-settings(); }
+                    save => { root.save-settings(); }
+                    pick-dir => { root.pick-settings-dir(); }
+                }
+            }
+
+            // ================= Right-click context menu ======================
+            if root.ctx-open : Rectangle {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: 100%;
+                background: transparent;
+                TouchArea { clicked => { root.ctx-open = false; } }
+                Rectangle {
+                    x: min(root.ctx-x, parent.width - 192px);
+                    y: min(root.ctx-y, parent.height - root.ctx-height - 8px);
+                    width: 180px;
+                    height: root.ctx-height;
+                    border-radius: 12px;
+                    background: Palette.surface;
+                    border-width: 1px;
+                    border-color: Palette.border;
+                    drop-shadow-blur: 28px;
+                    drop-shadow-offset-y: 10px;
+                    drop-shadow-color: rgba(7, 18, 36, 0.16);
+                    VerticalLayout {
+                        x: 6px;
+                        y: 6px;
+                        width: parent.width - 12px;
+                        spacing: 2px;
+                        if root.ctx-status == "completed" : MenuItem { label: "打开文件"; icon: "file"; clicked => { root.ctx-open = false; root.open-file(root.ctx-id); } }
+                        if root.ctx-status == "completed" : MenuItem { label: "打开文件夹"; icon: "folder"; clicked => { root.ctx-open = false; root.open-folder(root.ctx-id); } }
+                        if root.ctx-status == "completed" : Rectangle { height: 1px; background: Palette.divider; }
+                        if root.ctx-status != "completed" : MenuItem {
+                            label: root.ctx-status == "active" ? "暂停" : (root.ctx-status == "failed" ? "重试" : "继续");
+                            icon: root.ctx-status == "active" ? "pause" : (root.ctx-status == "failed" ? "refresh" : "play");
+                            clicked => { root.ctx-open = false; root.toggle-pause(root.ctx-id); }
+                        }
+                        MenuItem { label: "复制链接"; icon: "link"; clicked => { root.ctx-open = false; root.copy-link(root.ctx-id); } }
+                        MenuItem { label: "属性"; icon: "info"; clicked => { root.ctx-open = false; root.select-item(root.ctx-id); } }
+                        if root.ctx-status == "completed" : Rectangle { height: 1px; background: Palette.divider; }
+                        if root.ctx-status == "completed" : MenuItem { label: "重新下载"; icon: "refresh"; clicked => { root.ctx-open = false; root.redownload(root.ctx-id); } }
+                        MenuItem { label: "从列表移除"; icon: "trash"; danger: true; clicked => { root.ctx-open = false; root.remove-item(root.ctx-id); } }
+                    }
+                }
+            }
+        }
+    }
+}
