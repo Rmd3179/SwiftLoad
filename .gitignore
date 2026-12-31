@@ -49,3 +49,6 @@ design/exports/*.jpeg
 
 # Test coverage
 coverage/
+
+# Packaging output
+dist/
